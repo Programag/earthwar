@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { LDrawLoader } from 'three/addons/loaders/LDrawLoader.js';
+import { LDrawConditionalLineMaterial } from 'three/addons/materials/LDrawConditionalLineMaterial.js';
+
+const params = new URLSearchParams(location.search);
+const W = +(params.get('w') || 1280), H = +(params.get('h') || 720);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.25;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+// sky gradient
+{
+  const c = document.createElement('canvas'); c.width = 2; c.height = 256;
+  const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#5f9bd8'); gr.addColorStop(0.6, '#a9cdee'); gr.addColorStop(1, '#e6f0f7');
+  g.fillStyle = gr; g.fillRect(0, 0, 2, 256);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  scene.background = tex;
+}
+scene.fog = new THREE.Fog(0xcfe0ee, 900, 2600);
+
+const root = new THREE.Group(); root.rotation.x = Math.PI; scene.add(root);   // LDraw -> three
+const toW = (p) => new THREE.Vector3(p[0], -p[1], -p[2]);
+
+scene.add(new THREE.HemisphereLight(0xdfeeff, 0x9a8f80, 2.0));
+const sun = new THREE.DirectionalLight(0xfff3df, 3.2);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -500, right: 500, top: 500, bottom: -500, near: 10, far: 3000 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
+scene.add(sun, sun.target);
+
+const camera = new THREE.PerspectiveCamera(32, W / H, 5, 6000);
+
+const loader = new LDrawLoader();
+loader.setConditionalLineMaterial(LDrawConditionalLineMaterial);
+loader.setPartsLibraryPath('ldraw/');
+loader.smoothNormals = true;
+await loader.preloadMaterials('ldraw/LDConfig.ldr');
+
+function prep(obj) {
+  obj.traverse(o => {
+    if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+    if (o.isLineSegments) {
+      if (o.isConditionalLine) o.visible = false;
+      else { const fix = (m) => { m = m.clone(); m.transparent = true; m.opacity = 0.35; return m; }; o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material); }
+    }
+  });
+  return obj;
+}
+const loadText = (txt) => new Promise((res, rej) => loader.parse(txt, res, rej));
+
+const data = await (await fetch('out/poses.json')).json();
+const staticTxt = await (await fetch('out/static.ldr')).text();
+root.add(prep(await loadText(staticTxt)));
+
+const fig = {};
+for (const [k, [part, col]] of Object.entries(data.fig)) {
+  const g = prep(await loadText(`1 ${col} 0 0 0 1 0 0 0 1 0 0 0 1 ${part}\n`));
+  const holder = new THREE.Group(); holder.matrixAutoUpdate = false; holder.add(g);
+  root.add(holder); fig[k] = holder;
+}
+
+window.frameCount = data.frames.length;
+window.renderFrame = (i) => {
+  const f = data.frames[i];
+  for (const [k, m] of Object.entries(f.parts)) { fig[k].matrix.fromArray(m); fig[k].matrixWorldNeedsUpdate = true; }
+  const target = toW(f.cam.target);
+  camera.position.copy(toW(f.cam.pos)); camera.lookAt(target);
+  sun.position.copy(target).add(new THREE.Vector3(-450, 800, 500)); sun.target.position.copy(target);
+  renderer.render(scene, camera);
+  return renderer.domElement.toDataURL('image/jpeg', 0.95);
+};
+window.ready = true;
+</script></body></html>
