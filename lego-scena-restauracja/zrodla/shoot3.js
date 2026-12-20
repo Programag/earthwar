@@ -16,14 +16,15 @@ const server = http.createServer((req, res) => {
   const page = await browser.newPage({ viewport: { width: +w, height: +h } });
   page.on('console', m => { if (m.type() === 'error' && !m.text().includes('404')) console.log('console:', m.text()); });
   page.on('pageerror', e => { console.log('pageerror:', e.message); process.exit(1); });
-  await page.goto(`http://localhost:8765/film.html?job=${process.env.JOB}`);
+  await page.goto(`http://localhost:8765/film2.html?job=${process.env.JOB}`);
   await page.waitForFunction('window.ready === true', null, { timeout: 900000 });
   const n = await page.evaluate('window.frameCount');
   const list = which === 'all' ? [...Array(n).keys()] : which.split(',').map(Number);
   const t0 = Date.now();
   for (const i of list) {
-    const url = await page.evaluate(i => window.renderFrame(i), i);
-    fs.writeFileSync(path.join(outDir, `f_${String(i).padStart(4, '0')}.jpg`), Buffer.from(url.split(',')[1], 'base64'));
+    const r = await page.evaluate(i => window.renderFrame(i), i);
+    fs.writeFileSync(path.join(outDir, `c_${String(i).padStart(4, '0')}.png`), Buffer.from(r.color.split(',')[1], 'base64'));
+    fs.writeFileSync(path.join(outDir, `d_${String(i).padStart(4, '0')}.png`), Buffer.from(r.depth.split(',')[1], 'base64'));
     if (i % 25 === 0) console.log('frame', i, ((Date.now() - t0) / 1000).toFixed(1) + 's');
   }
   await browser.close(); server.close();

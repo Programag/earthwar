@@ -27,13 +27,27 @@ zmierzone w oryginale.
 Ścieżka dźwiękowa pochodzi z przesłanego klipu. Prawa do niej mają jego autor i twórcy filmu,
 o tym trzeba pamiętać przy publikacji.
 
+## Oświetlenie i „kinowy” wygląd
+
+Oświetlenie i obróbkę porównano z oryginałem i odtworzono je w kilku krokach:
+- **Światło dla każdego ujęcia osobno:**
+  - miękkie, ciepłe światło główne z boku, dzięki któremu twarze mają cieniowanie,
+  - mocne światła konturowe z tyłu, jak okno i lampy w oryginale, które dają świetliste krawędzie włosów, ramion i głów,
+  - bardzo mało światła wypełniającego.
+- **Błyszczący plastik:** odbicia otoczenia na głowach, włosach i czarnym garniturze.
+- **Bokeh** liczony z mapy głębi, jak w obiektywie makro iPhone'a. Tło jest gładko rozmyte, jasne punkty rozlewają się w krążki, a ostra postać nie „przecieka” w tło.
+- **Halacja:** ciepła poświata wokół jasnego okna i lamp, nachodząca na krawędzie postaci.
+- **Gradacja kolorów:** każda klatka ma dopasowany histogram jasności i kolor do tej samej klatki oryginału. Średnia jasność różni się od oryginału o ok. 1–2 na 255, a ujęcie 2 jest ciemne jak w oryginale.
+- **Wykończenie:** lekka miękkość obiektywu, ziarno, winieta i ramka z zaokrąglonymi rogami.
+
 ## Pliki
 
 - `scena_restauracja_lego.mp4`: gotowy film, 1440×1080 (4:3), 30 kl./s, z dźwiękiem.
 - `klatki_studio.zip`: 248 modeli LDraw (`ref_000.ldr` … `ref_247.ldr`), po jednym na każdą klatkę oryginału.
   Otwierają się w BrickLink Studio.
 - `ujecie1_powitanie.ldr`, `ujecie2_kobieta.ldr`, `ujecie4_oficer.ldr`: przykładowe klatki z każdego ujęcia.
-- `zrodla/`: generator scen (`film3_gen.py`, `ldlib.py`), renderer (`film.html`, `shoot2.js`), montaż (`compose.py`).
+- `zrodla/`: generator scen i świateł (`film3_gen.py`, `ldlib.py`), renderer z mapą głębi (`film2.html`, `shoot3.js`),
+  postprodukcja: bokeh, halacja i gradacja (`post.py`), montaż z napisami (`compose.py`).
 - `zrodla/pomiary/`: skrypty pomiarowe i ich wyniki: tor kamery, pozy rąk, śledzenie oczu.
 
 ## Czym się różni od oryginału

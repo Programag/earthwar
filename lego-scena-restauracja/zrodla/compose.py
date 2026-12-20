@@ -32,10 +32,11 @@ for i, k in enumerate(tl['frames']):
             cache.clear()
             im = Image.open(os.path.join(src, f'f_{k:04d}.jpg')).convert('RGB').resize((PW, PH), Image.LANCZOS)
             a = np.asarray(im).astype(np.float32) / 255
-            a = np.clip((a - 0.5) * 1.08 + 0.5, 0, 1)                    # a bit of contrast
-            a = a * np.array([1.04, 1.0, 0.9]) + np.array([0.012, 0.004, 0])  # warm phone-camera grade
+            if not os.environ.get('NOGRADE'):
+                a = np.clip((a - 0.5) * 1.08 + 0.5, 0, 1)                    # a bit of contrast
+                a = a * np.array([1.04, 1.0, 0.9]) + np.array([0.012, 0.004, 0])  # warm phone-camera grade
             cache[k] = a * vign
-        a = cache[k] + rng.normal(0, 0.018, (PH, PW, 1))                # fresh grain every frame
+        a = cache[k] + rng.normal(0, float(os.environ.get('GRAIN', 0.018)), (PH, PW, 1))                # fresh grain every frame
         fade = min(1.0, max(0.0, (f1 - t) / (f1 - f0)))
         pic = Image.fromarray((np.clip(a * fade, 0, 1) * 255).astype(np.uint8))
         frame.paste(pic, (PX, PY), mask)

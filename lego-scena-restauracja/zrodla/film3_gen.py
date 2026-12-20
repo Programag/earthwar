@@ -21,7 +21,7 @@ ONLY = [int(x) for x in sys.argv[3].split(',')] if len(sys.argv) > 3 else None
 
 BLACK, WHITE, DBG, SANDG, BLY, RB, DRED, RED, GREEN, PGOLD, DBROWN, TAN = 0, 15, 72, 378, 226, 70, 320, 4, 2, 297, 308, 19
 MAN = dict(hair='3901.dat', hairC=BLACK, head='3626bp01.dat', torso='973p18.dat', torsoC=BLACK, legC=BLACK)
-WOMAN = dict(hair='40251.dat', hairC='0x2D2A848', head='3626cp8s.dat', torso='973pbj.dat', torsoC=SANDG, legC=SANDG)
+WOMAN = dict(hair='40251.dat', hairC='0x2F0D080', head='3626cp8s.dat', torso='973pbj.dat', torsoC=SANDG, legC=SANDG)
 OFFICER = dict(hair='3901.dat', hairC=RB, head='3626bp01.dat', torso='973pu3.dat', torsoC='0x24A4E54', legC='0x24A4E54')
 
 
@@ -155,22 +155,35 @@ def shot23(n):
     return L, c, dict(focus=focus, aperture=0.0022, maxblur=0.05)
 
 LIGHTS = [
-    dict(type='hemi', sky='#ffdcb0', ground='#3a2010', intensity=0.8),
-    dict(type='spot', color='#ffe2c4', intensity=3.6, pos=[-260, -330, -420], target=[20, -70, 0],
-         angle=0.5, penumbra=0.9, shadow=True),
-    dict(type='spot', color='#ffe0c0', intensity=4.0, pos=[-760, -260, -300], target=[-600, -80, 0],
-         angle=0.45, penumbra=0.9, shadow=True),
-    dict(type='point', color='#fff0dc', intensity=40000, pos=[-590, -170, 120], decay=2),   # window glow (rim)
-    dict(type='point', color='#ffb870', intensity=60000, pos=[60, -200, 260], decay=2),
+    # --- shot 1: man in front of a bright window: soft warm key from front-left, strong back/rim light
+    dict(type='hemi', sky='#ffe6c8', ground='#2a1408', intensity=0.15, shots=[1]),
+    dict(type='spot', color='#ffd2a0', intensity=1.9, pos=[-760, -170, -90], target=[-600, -86, 0],
+         angle=0.5, penumbra=1.0, shadow=True, shots=[1]),
+    dict(type='spot', color='#fff1dc', intensity=16.0, pos=[-505, -215, 170], target=[-600, -92, -4],
+         angle=0.45, penumbra=0.9, shots=[1]),                                            # rim right
+    dict(type='spot', color='#ffe8cc', intensity=11.0, pos=[-700, -190, 160], target=[-600, -92, -4],
+         angle=0.45, penumbra=0.9, shots=[1]),                                            # rim left
+    dict(type='point', color='#fff0dc', intensity=26000, pos=[-590, -170, 140], decay=2, shots=[1]),
+    # --- shots 2-4: warm low-key lobby; key from the left, rims from the lamps behind
+    dict(type='hemi', sky='#ffd9a8', ground='#1e0e06', intensity=0.12, shots=[2, 3, 4]),
+    dict(type='spot', color='#ffcf98', intensity=2.2, pos=[-230, -200, -90], target=[30, -85, 15],
+         angle=0.55, penumbra=1.0, shadow=True, shots=[2, 3, 4]),
+    dict(type='spot', color='#ffe2b8', intensity=15.0, pos=[170, -240, 240], target=[35, -95, 20],
+         angle=0.5, penumbra=0.9, shots=[2, 3, 4]),                                       # rim from back right
+    dict(type='spot', color='#ffd9a0', intensity=9.0, pos=[-130, -220, 240], target=[10, -100, 25],
+         angle=0.5, penumbra=0.9, shots=[2, 3, 4]),                                       # rim from back left
+    dict(type='point', color='#ffb870', intensity=30000, pos=[60, -200, 260], decay=2, shots=[2, 3, 4]),
 ]
 EMISSIVE = [
     dict(pos=[-575, -80, 340], size=[600, 560, 4], color='#fff3e2', intensity=2.8),      # shot-1 window
     # lobby: golden wall, bright tall lamps / windows, warm glow top left of shot 2
-    dict(pos=[40, -120, 330], size=[900, 600, 4], color='#b07a2c', intensity=0.85),
-    dict(pos=[183, -148, 300], size=[88, 183, 4], color='#fff0d6', intensity=2.2),
-    dict(pos=[330, -171, 300], size=[60, 110, 4], color='#ffe8c8', intensity=1.8),
+    dict(pos=[40, -120, 330], size=[900, 600, 4], color='#b07a2c', intensity=0.85, shots=[3, 4]),
+    dict(pos=[40, -120, 330], size=[900, 600, 4], color='#2c160a', intensity=1.0, shots=[2]),
+    dict(pos=[-70, -190, 300], size=[170, 120, 4], color='#e8b46a', intensity=1.3, shots=[2]),
+    dict(pos=[183, -148, 300], size=[88, 183, 4], color='#fff0d6', intensity=2.2, shots=[3, 4]),
+    dict(pos=[330, -171, 300], size=[60, 110, 4], color='#ffe8c8', intensity=1.8, shots=[3, 4]),
     dict(pos=[-60, -175, 260], size=[150, 110, 4], color='#ffd9a0', intensity=1.6),
-    dict(pos=[260, -60, 300], size=[40, 90, 4], color='#ffe0b0', intensity=1.3),
+    dict(pos=[260, -60, 300], size=[40, 90, 4], color='#ffe0b0', intensity=1.3, shots=[3, 4]),
 ]
 
 if __name__ == '__main__':
@@ -181,8 +194,10 @@ if __name__ == '__main__':
         name = f'ref_{n:03d}.ldr'
         with open(os.path.join(OUT, 'ldr', name), 'w') as f:
             f.write('\n'.join([f'0 Klatka {n} (odpowiada klatce {n} oryginalu)', f'0 Name: {name}', ''] + L) + '\n')
-        frames.append(dict(ldr=f'film3/ldr/{name}', cam=cam, dof=dof, n=n))
-    job = dict(w=W, h=H, exposure=1.0, background='#1b0e07', edges=False, lights=LIGHTS, emissive=EMISSIVE,
+        shot = 1 if n < 49 else (2 if n < 128 else (3 if n < 168 else 4))
+        frames.append(dict(ldr=f'film3/ldr/{name}', cam=cam, dof=dof, n=n, shot=shot,
+                           exposure=1.0 if shot == 1 else (0.85 if shot == 2 else 0.95)))
+    job = dict(w=W, h=H, exposure=1.0, envIntensity=0.3, roughness=0.22, depthFar=2000, background='#1b0e07', edges=False, lights=LIGHTS, emissive=EMISSIVE,
                frames=frames)
     json.dump(job, open(os.path.join(OUT, 'job.json'), 'w'))
     print('frames', len(frames))
