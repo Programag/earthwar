@@ -1,54 +1,58 @@
-# Scena w restauracji (LEGO, stop-motion) – 9,67 s, z dźwiękiem
+# Scena w restauracji (LEGO, stop-motion) – odtworzenie 1:1, 9,67 s, z dźwiękiem
 
-Odtworzenie przesłanego klipu. Cztery ujęcia mają ten sam układ i ten sam czas co oryginał,
-a także ten sam „filmowy” kadr: obraz z zaokrąglonymi rogami na czarnym tle, żółte napisy pod spodem,
-ciepłe światło i rozmyte tło.
+Ta wersja powstała z analizy oryginalnego klipu klatka po klatce: **każda z 248 klatek obrazu odpowiada
+dokładnie tej samej klatce oryginału**. Ułożenie postaci i ruch kamery nie są wymyślone, tylko
+zmierzone w oryginale.
 
-| Czas | Ujęcie | Animacja |
-|---|---|---|
-| 0–1,63 s | Mężczyzna w czarnym garniturze wita gościa: płynnie unosi ręce, gestykuluje i macha dłonią. Napis *„Ah, Landa, you are here.”* | „na jedynkach”, czyli 30 póz/s |
-| 1,63–3,9 s | Zbliżenie blondynki. Z prawej wchodzi mężczyzna w czerni, a ona przestaje się uśmiechać (podmiana twarzy jak w stop-motion). Potem powoli spuszcza głowę, a kamera delikatnie najeżdża. | „na dwójkach”, czyli 15 póz/s |
-| 3,9–5,35 s | Płynna jazda kamery na oficera w szarym mundurze. Napis *„Emmanuelle, this is Colonel Hans Landa of the SS”* | 15 póz/s |
-| 5,35–8,5 s | Zbliżenie oficera, który mówi i lekko porusza głową, a w rogu zmartwiona kobieta. Napis *„He’ll be running the security for the premiere.”*, potem wyciemnienie (8,13–8,5 s) i czarny ekran do końca dźwięku. | 15 póz/s |
+## Jak to zostało zmierzone
 
-Ruchy są wyliczane z póz kluczowych i płynnie interpolowane. Kamera lekko się kołysze, jak przy filmowaniu z ręki.
-Czasy napisów, cięć i wyciemnienia zmierzono klatka po klatce w oryginale.
+1. **Ujęcie 1 (klatki 0–48):** w każdej klatce wykryte są twarz mężczyzny (żółta plama), oboje oczu i obie dłonie.
+   - Z oczu i szerokości twarzy wynika położenie kamery oraz skręt i przechylenie głowy.
+   - Z pozycji dłoni dobierane są kąty obu ramion.
+   - Dopasowano też wspólne parametry kamery: obiektyw ~60° (iPhone z bardzo bliska), lekko pochylony w dół.
+   - Dłonie, które wychodzą poza kadr, zostają tuż za krawędzią na tej samej wysokości.
+2. **Ujęcia 2–4 (klatki 49–247):** oczy kobiety i oficera są śledzone w każdej klatce.
+   - Z nich wynika tor kamery. Przez ~2 s kamera stoi, potem jedzie w lewo i w górę (klatki ~96–177).
+   - Wzajemne ustawienie postaci w 3D wynika z klatek, w których widać oczy obojga.
+   - Mężczyzna w czerni wchodzi z prawej w klatkach 54–66. Jego tor odczytano z położenia głowy i dłoni.
+3. **Podmiana twarzy kobiety** (uśmiech na zmartwienie) jest dokładnie w tej samej klatce co w oryginale (nr 66).
+4. **Rytm animacji:** ujęcie 1 ma nową pozę w każdej klatce, a dalej kolejne pozy trwają po 2 klatki, jak w oryginale.
+5. **Czasy cięć, napisów, wyciemnienia** (8,13–8,5 s) **i czarnego ekranu do końca** są takie same jak w oryginale.
+   Wielkość i położenie napisów też zmierzono.
+6. Na koniec render porównano z oryginałem przez nakładanie obrazów. Na tej podstawie poprawiono:
+   - skalę głów (prawdziwe głowy są większe względem rozstawu oczu niż nadruki LDraw),
+   - kolory (np. złote włosy i grafitowy mundur zmierzone z pikseli oryginału),
+   - tło.
+
+Ścieżka dźwiękowa pochodzi z przesłanego klipu. Prawa do niej mają jego autor i twórcy filmu,
+o tym trzeba pamiętać przy publikacji.
 
 ## Pliki
 
-- `scena_restauracja_lego.mp4`: gotowy film, 1440×1080 (4:3), 30 kl./s.
-  **Ścieżka dźwiękowa pochodzi z przesłanego klipu.** Prawa do niej mają jego autor i twórcy filmu,
-  o tym trzeba pamiętać przy publikacji.
-- `ujecie1_powitanie.ldr`, `ujecie2_kobieta.ldr`, `ujecie4_oficer.ldr`: przykładowe pozy z ujęć do otwarcia w BrickLink Studio.
-- `klatki_studio.zip`: wszystkie 155 póz (`frame_001.ldr` … `frame_155.ldr`) do animacji poklatkowej w Studio.
-- `zrodla/`: generator scen i animacji (`film_gen.py`, `ldlib.py`), renderer (three.js) i skrypt montażu (`compose.py`).
+- `scena_restauracja_lego.mp4`: gotowy film, 1440×1080 (4:3), 30 kl./s, z dźwiękiem.
+- `klatki_studio.zip`: 248 modeli LDraw (`ref_000.ldr` … `ref_247.ldr`), po jednym na każdą klatkę oryginału.
+  Otwierają się w BrickLink Studio.
+- `ujecie1_powitanie.ldr`, `ujecie2_kobieta.ldr`, `ujecie4_oficer.ldr`: przykładowe klatki z każdego ujęcia.
+- `zrodla/`: generator scen (`film3_gen.py`, `ldlib.py`), renderer (`film.html`, `shoot2.js`), montaż (`compose.py`).
+- `zrodla/pomiary/`: skrypty pomiarowe i ich wyniki: tor kamery, pozy rąk, śledzenie oczu.
 
-## Użyte elementy (biblioteka LDraw / Studio)
+## Czym się różni od oryginału
 
-- **Mężczyzna w czerni:** tułów 973p18 (garnitur z krawatem), głowa 3626cpx5, włosy 25972.
-- **Kobieta:** tułów 973pbj w kolorze Sand Green, włosy 40251 (Bright Light Yellow).
-  Głowa 3626cp8s jest dwustronna: z jednej strony uśmiech, z drugiej zmartwienie.
-  Minę zmienia się, obracając głowę o 180°.
-- **Oficer:** tułów 973pu3 w kolorze Dark Bluish Grey, głowa 3626bp01, włosy 21788 (Reddish Brown).
-- **Dekoracje:** kotary ze stosów 3062b (Dark Red), filar z 3062b (Dark Brown), wazon z 3941 i 4740 (Pearl Gold),
-  kwiaty 4728 i 3741, a w tle pięciu gości restauracji.
+- **Twarze i stroje** to standardowe elementy z biblioteki LDraw (której używa też Studio):
+  - mężczyzna ma klasyczną twarz bez kresek na policzkach,
+  - mundur oficera to szara marynarka z krawatem, bez odznaczeń,
+  - kobieta w ujęciu 4 ma otwarte, zmartwione oczy (w oryginale spuszcza wzrok).
+- W kilku krótkich klatkach przejściowych ujęcia 1 (opuszczone ręce: klatki 5–6, 18–20, 26–28)
+  model LDraw nie sięga dokładnie tam, gdzie były ręce prawdziwej figurki. Różnica to do kilkunastu procent kadru.
+- **Tło** jest odtworzone z grubsza (okno, „schodkowa” zasłona, kwiaty, złota ściana, lampy, goście),
+  bo w oryginale jest mocno rozmyte.
+- Brak znaku wodnego autora oryginału.
 
-## Jak to zrobić w BrickLink Studio
+## BrickLink Studio
 
 Studio nie animuje rąk ani głów ludzików. Moduł Animation ma tylko efekty *Building sequence* i *Revolve*.
 Scenę robi się więc poklatkowo:
-
-1. Rozpakuj `klatki_studio.zip` i otwieraj kolejne pliki w Studio (*File → Open*).
-2. Ustaw kamerę jak w filmie:
-   - **ujęcie 1** (klatki 1–49): zbliżenie mężczyzny,
-   - **ujęcie 2** (50–84): zbliżenie kobiety,
-   - **ujęcie 3** (85–107): przesunięcie kamery w lewo i lekko w górę,
-   - **ujęcie 4** (108–155): zbliżenie oficera.
-3. Dla każdej klatki kliknij **Render → Photoreal → Add to Queue**. Potem w zakładce **Queue** kliknij **Start rendering**.
-4. Połącz obrazy w edytorze wideo:
-   - ujęcie 1 po 1 klatce filmu na pozę (30 kl./s),
-   - pozostałe ujęcia po 2 klatki filmu na pozę,
-   - na końcu dodaj napisy i dźwięk.
-
-Rozmycie tła w filmie to efekt głębi ostrości, jak w aparacie telefonu. Jeśli Twój render ze Studio
-ma ostre tło, możesz je rozmyć w edytorze wideo albo użyć ostrych klatek bez zmian.
+1. Otwórz kolejne pliki `ref_NNN.ldr`.
+2. Ustaw kamerę jak w odpowiadającej klatce oryginału.
+3. Kliknij **Render → Add to Queue**, a potem **Start rendering**.
+4. Połącz obrazy w 30 kl./s i dodaj dźwięk.

@@ -7,10 +7,10 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 src, dst = sys.argv[1], sys.argv[2]
 os.makedirs(dst, exist_ok=True)
-tl = json.load(open('film/timeline.json'))
+tl = json.load(open(sys.argv[3] if len(sys.argv) > 3 else 'film/timeline.json'))
 FW, FH = 1440, 1080
 PX, PY, PW, PH = 12, 140, 1416, 797
-FONT = ImageFont.truetype('/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf', 40)
+FONT = ImageFont.truetype('/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf', 57)
 SUB = (240, 196, 34)
 
 # rounded mask + vignette, computed once
@@ -45,10 +45,10 @@ for i, k in enumerate(tl['frames']):
             alpha = min(1.0, (s1 - t) / 0.133) if s1 > 8 else 1.0      # last subtitle fades out
             colr = tuple(int(c * alpha) for c in SUB)
             lines = text.split('\n')
-            y = 972 if len(lines) == 1 else 958
+            y = 962 if len(lines) == 1 else 945
             for ln in lines:
                 w = d.textlength(ln, font=FONT)
                 d.text(((FW - w) / 2, y), ln, font=FONT, fill=colr)
-                y += 44
+                y += 50
     frame.save(os.path.join(dst, f'o_{i:04d}.png'))
 print('composed', len(tl['frames']))

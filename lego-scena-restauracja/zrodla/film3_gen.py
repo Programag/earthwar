@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""1:1 recreation driven by frame-by-frame measurements of the reference clip.
+
+shot 1 (frames 0-48)   : camera + man's head/arms/body solved from the reference (match/shot1_solution.json)
+shot 2-3 (49-167)      : camera solved from the tracked eyes of the woman / officer (match/track23.json)
+shot 4 (168-247)       : idem, officer close-up
+fade 244-255, black until 289.
+One unique LDraw model per reference frame; the reference itself repeats poses (on ones / twos), so do we.
+"""
+import json, math, os, sys
+import numpy as np
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from ldlib import *
+
+MATCH = os.path.join(HERE, '..', 'match')
+OUT = os.path.join(HERE, 'film3')
+os.makedirs(os.path.join(OUT, 'ldr'), exist_ok=True)
+W, H = (int(sys.argv[1]), int(sys.argv[2])) if len(sys.argv) > 2 else (1440, 810)
+ONLY = [int(x) for x in sys.argv[3].split(',')] if len(sys.argv) > 3 else None
+
+BLACK, WHITE, DBG, SANDG, BLY, RB, DRED, RED, GREEN, PGOLD, DBROWN, TAN = 0, 15, 72, 378, 226, 70, 320, 4, 2, 297, 308, 19
+MAN = dict(hair='3901.dat', hairC=BLACK, head='3626bp01.dat', torso='973p18.dat', torsoC=BLACK, legC=BLACK)
+WOMAN = dict(hair='40251.dat', hairC='0x2D2A848', head='3626cp8s.dat', torso='973pbj.dat', torsoC=SANDG, legC=SANDG)
+OFFICER = dict(hair='3901.dat', hairC=RB, head='3626bp01.dat', torso='973pu3.dat', torsoC='0x24A4E54', legC='0x24A4E54')
+
+
+def cam_dict(pos, cy, cp, fov):
+    Rc = Ry(D(cy))[:3, :3] @ Rx(D(cp))[:3, :3]
+    tgt = np.asarray(pos) + Rc @ np.array([0, 0, 100.0])
+    return dict(pos=[float(v) for v in pos], target=[float(v) for v in tgt], fov=fov)
+
+
+# ------------------------------------------------------------------ shot 1
+S1 = json.load(open(os.path.join(MATCH, 'shot1_solution.json')))
+S1X = -600.0     # where the man stands
+
+
+def backdrop1():
+    """Backdrop seen behind the man (60 deg lens, camera ~55 LDU in front of him)."""
+    L = []
+    Z = 300.0
+    # wall of dark-red bricks with a stepped arch opening (bright window behind it)
+    for row in range(-13, 7):
+        y = row * 24.0
+        if y < -200:
+            lo, hi = 9e9, -9e9                       # solid above the arch
+        else:
+            t = min(1.0, (y + 200) / 120.0)           # arch widens over the first rows, then straight jambs
+            lo = -640 - 110 * t ** 0.5 - 12 * (row % 2)
+            hi = -560 + 150 * t ** 0.5 + 14 * ((row + 1) % 3)
+        x = -1000.0
+        while x < -180:
+            if not (lo < x < hi):
+                L.append(line(DRED, T(x + 10, y, Z + (8 if (int(x) // 20) % 3 == 0 else 0)), '3005.dat'))
+            x += 20
+    # velvet curtain folds on the right
+    for i in range(6):
+        for k in range(-12, 8):
+            L.append(line(DRED, T(-330 + 22 * i, 24 * k, 230 + (i % 2) * 16), '3062b.dat'))
+    # pearl-gold vase with red flowers, front left
+    VX, VZ = -715, 120
+    for k in range(3):
+        L.append(line(PGOLD, T(VX, -24 * k, VZ), '3941.dat'))
+    L.append(line(PGOLD, T(VX, -72, VZ) @ M([0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0, -1]), '4740.dat'))
+    for i, (dx, dz, h) in enumerate([(-14, 0, 2), (8, -6, 3), (0, 8, 4), (-24, -10, 2), (18, 6, 3), (-6, -14, 4), (26, 2, 2)]):
+        for k in range(h):
+            L.append(line(GREEN, T(VX + dx * (1 + 0.35 * k), -80 - 24 * (k + 1), VZ + dz), '3741.dat'))
+        y = -80 - 24 * (h + 1)
+        for j, (ex, ez) in enumerate([(0, 0), (12, -4), (-9, 6), (4, 10)]):
+            L.append(line(RED, T(VX + dx * (1 + 0.35 * h) + ex, y + 7 * j, VZ + dz + ez)
+                          @ Ry(D(40 * i + 50 * j)) @ Rx(D(25 * (j - 1))), '4728.dat'))
+    return L
+
+
+def shot1(n):
+    fr = S1['frames'][n]
+    pose = dict(armR=fr['armR'], armL=fr['armL'], splayR=fr['splayR'], splayL=fr['splayL'],
+                headYaw=fr['yaw'], headRoll=fr['roll'])
+    L = backdrop1() + minifig(standing(S1X, 0, 0, fr['byaw']), MAN, pose)
+    cam = np.array(fr['cam']) + np.array([S1X, 0, 0])
+    p = S1['params']
+    c = cam_dict(cam, 0, p['pitch'], p['fov'])
+    focus = float(np.linalg.norm(np.array([S1X, -84, -11]) - cam))
+    return L, c, dict(focus=focus, aperture=0.0016, maxblur=0.035)
+
+
+
+# ------------------------------------------------------------------ shots 2-4
+S23 = json.load(open(os.path.join(MATCH, 'shot23_solution.json')))
+F23 = {fr['n']: fr for fr in S23['frames']}
+E_O, E_W = np.array(S23['E_O']), np.array(S23['E_W'])
+O_TORSO = (0.0, -24.0, 25.0)                                        # standing(x, ground, z)
+W_TORSO = (float(E_W[0]), float(E_W[1] + 24 - 9.37 + 72), float(E_W[2] + 12.27))
+MAN_END = (85.5, -18.7, 11.0)
+DINER = [dict(hair='3901.dat', hairC=BLACK, head='3626bp01.dat', torso='973p18.dat', torsoC=BLACK, legC=BLACK),
+         dict(hair='21788.dat', hairC=BLACK, head='3626bp01.dat', torso='973pu3.dat', torsoC=DBG, legC=DBG),
+         dict(hair='3901.dat', hairC=DBROWN, head='3626bp01.dat', torso='973p18.dat', torsoC=BLACK, legC=BLACK),
+         dict(hair='40251.dat', hairC=BLACK, head='3626cp8s.dat', torso='973pbj.dat', torsoC=DRED, legC=DRED)]
+
+
+def lobby():
+    L = []
+    # dark wooden panels / curtain folds behind the woman (right half in shot 2)
+    for x, z in ((104, 150), (122, 150), (170, 215), (188, 215)):
+        for k in range(-11, 4):
+            L.append(line(DBROWN, T(x, 24 * k, z), '3062b.dat'))
+    # dark pillar at the left edge of the officer close-up (close to the camera, blurred)
+    for k in range(-12, 3):
+        L.append(line(DBROWN, T(-62, 24 * k, 70), '3062b.dat'))
+        L.append(line(DBROWN, T(-62, 24 * k, 90), '3062b.dat'))
+    # guests in the background (seated -> heads low)
+    for (x, g, z, yaw), fig in zip([(-35, 45, 160, 20), (60, 40, 230, -30), (-130, 45, 200, 40), (215, 40, 250, -20)], DINER):
+        L += minifig(standing(x, g, z, yaw), fig, {'armR': 20, 'armL': 35})
+    return L
+
+
+def man_place(n):
+    """The man walks in from the right (frames 54-66), measured from his head blob."""
+    keys = [(0, 150), (54, 150), (56, 103), (58, 96), (60, 92), (62, 80), (64, 74), (65, 75), (66, MAN_END[0])]
+    for (a, xa), (b, xb) in zip(keys, keys[1:]):
+        if a <= n <= b:
+            x = xa + (xb - xa) * (n - a) / max(1, b - a); break
+    else:
+        x = MAN_END[0]
+    walking = n < 66
+    sw = 28 * math.sin(n * 1.1) if walking else 0
+    return x, dict(armL=6 + sw, armR=-12 - sw, legL=-sw * 0.7, legR=sw * 0.7, headYaw=-10)
+
+
+def scaled_hair(lines_, k=1.12):
+    out = []
+    for l in lines_:
+        if l.endswith(' 40251.dat'):
+            t = l.split(); v = list(map(float, t[2:14]))
+            m = M(v) @ np.diag([k, k * 1.05, k, 1.0])
+            l = line(t[1], m, '40251.dat')
+        out.append(l)
+    return out
+
+
+def shot23(n):
+    fr = F23[n]
+    L = lobby()
+    L += minifig(standing(*O_TORSO, -20), OFFICER, dict(headRoll=fr['officer_roll'], headYaw=20, armR=2, armL=-14))
+    face = 0 if n < 66 else 180
+    tilt = 0 if n < 145 else min(14.0, (n - 145) * 0.9)          # she lowers her head during the tilt-up
+    L += scaled_hair(minifig(standing(*W_TORSO, 0), WOMAN, dict(face=face, headRoll=fr['woman_roll'], headTilt=tilt, armR=4, armL=4)))
+    mx, mp = man_place(n)
+    L += minifig(standing(mx, MAN_END[1], MAN_END[2], 120), MAN, mp)
+    cam = np.array(fr['cam'])
+    c = cam_dict(cam, 0, 0, S23['fov'])
+    tgt = E_O if n >= 150 else (E_W if n < 135 else E_W + (E_O - E_W) * (n - 135) / 15)
+    focus = float(tgt[2] - cam[2])
+    return L, c, dict(focus=focus, aperture=0.0022, maxblur=0.05)
+
+LIGHTS = [
+    dict(type='hemi', sky='#ffdcb0', ground='#3a2010', intensity=0.8),
+    dict(type='spot', color='#ffe2c4', intensity=3.6, pos=[-260, -330, -420], target=[20, -70, 0],
+         angle=0.5, penumbra=0.9, shadow=True),
+    dict(type='spot', color='#ffe0c0', intensity=4.0, pos=[-760, -260, -300], target=[-600, -80, 0],
+         angle=0.45, penumbra=0.9, shadow=True),
+    dict(type='point', color='#fff0dc', intensity=40000, pos=[-590, -170, 120], decay=2),   # window glow (rim)
+    dict(type='point', color='#ffb870', intensity=60000, pos=[60, -200, 260], decay=2),
+]
+EMISSIVE = [
+    dict(pos=[-575, -80, 340], size=[600, 560, 4], color='#fff3e2', intensity=2.8),      # shot-1 window
+    # lobby: golden wall, bright tall lamps / windows, warm glow top left of shot 2
+    dict(pos=[40, -120, 330], size=[900, 600, 4], color='#b07a2c', intensity=0.85),
+    dict(pos=[183, -148, 300], size=[88, 183, 4], color='#fff0d6', intensity=2.2),
+    dict(pos=[330, -171, 300], size=[60, 110, 4], color='#ffe8c8', intensity=1.8),
+    dict(pos=[-60, -175, 260], size=[150, 110, 4], color='#ffd9a0', intensity=1.6),
+    dict(pos=[260, -60, 300], size=[40, 90, 4], color='#ffe0b0', intensity=1.3),
+]
+
+if __name__ == '__main__':
+    frames = []
+    todo = ONLY if ONLY is not None else list(range(248))
+    for n in todo:
+        L, cam, dof = shot1(n) if n < 49 else shot23(n)
+        name = f'ref_{n:03d}.ldr'
+        with open(os.path.join(OUT, 'ldr', name), 'w') as f:
+            f.write('\n'.join([f'0 Klatka {n} (odpowiada klatce {n} oryginalu)', f'0 Name: {name}', ''] + L) + '\n')
+        frames.append(dict(ldr=f'film3/ldr/{name}', cam=cam, dof=dof, n=n))
+    job = dict(w=W, h=H, exposure=1.0, background='#1b0e07', edges=False, lights=LIGHTS, emissive=EMISSIVE,
+               frames=frames)
+    json.dump(job, open(os.path.join(OUT, 'job.json'), 'w'))
+    print('frames', len(frames))

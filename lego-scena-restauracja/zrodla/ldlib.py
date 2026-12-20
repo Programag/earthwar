@@ -59,7 +59,8 @@ def minifig(place, fig, pose=None):
     pose keys: armR, armL (shoulder, + = forward/up), handR, handL (wrist), legR, legL (+ = forward),
                headYaw (+ = turn to figure's left), headTilt, headRoll, face (0 or 180: 2-sided heads)
     """
-    p = dict(armR=0, armL=0, handR=0, handL=0, legR=0, legL=0, headYaw=0, headTilt=0, headRoll=0, face=0)
+    p = dict(armR=0, armL=0, handR=0, handL=0, legR=0, legL=0, headYaw=0, headTilt=0, headRoll=0, face=0,
+             splayR=0, splayL=0)
     p.update(pose or {})
     sk = fig.get('skin', YELLOW)
     out = []
@@ -71,7 +72,8 @@ def minifig(place, fig, pose=None):
     armC = fig.get('armC', fig['torsoC'])
     for side, sh, arm, hand, part in (('R', SH_R, ARM_R, HAND_R, '3818.dat'), ('L', SH_L, ARM_L, HAND_L, '3819.dat')):
         a = -D(p['arm' + side])          # rotation about X: negative swings the arm forward (-Z is front)
-        rot = sh @ Rx(a) @ inv(sh)
+        sgn = 1 if side == 'L' else -1   # splay: small sideways tilt at the shoulder (outwards +)
+        rot = sh @ Rz(D(sgn * p['splay' + side])) @ Rx(a) @ inv(sh)
         out.append(line(armC, place @ rot @ arm, part))
         out.append(line(fig.get('handC', sk), place @ rot @ hand @ Rz(D(p['hand' + side])), '3820.dat'))
     legC = fig.get('legC', 0)
