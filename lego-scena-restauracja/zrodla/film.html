@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// Generic LDraw shot renderer: job.json lists frames {ldr, cam:{pos,target,fov,roll}, dof:{focus,aperture,maxblur}}
+import * as THREE from 'three';
+import { LDrawLoader } from 'three/addons/loaders/LDrawLoader.js';
+import { LDrawConditionalLineMaterial } from 'three/addons/materials/LDrawConditionalLineMaterial.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const q = new URLSearchParams(location.search);
+const job = await (await fetch(q.get('job'))).json();
+const W = job.w, H = job.h;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = job.exposure ?? 1.0;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(job.background ?? '#1a0d08');
+const root = new THREE.Group(); root.rotation.x = Math.PI; scene.add(root);   // LDraw coords inside root
+const toW = (p) => new THREE.Vector3(p[0], -p[1], -p[2]);
+
+// lights + emissive extras, all given in LDraw coordinates
+for (const L of job.lights || []) {
+  let l;
+  if (L.type === 'hemi') l = new THREE.HemisphereLight(L.sky, L.ground, L.intensity);
+  else if (L.type === 'point') { l = new THREE.PointLight(L.color, L.intensity, L.distance || 0, L.decay ?? 2); l.position.copy(toW(L.pos)); }
+  else if (L.type === 'spot' || L.type === 'dir') {
+    l = L.type === 'spot' ? new THREE.SpotLight(L.color, L.intensity, 0, L.angle ?? 0.6, L.penumbra ?? 0.8, L.decay ?? 0)
+                          : new THREE.DirectionalLight(L.color, L.intensity);
+    l.position.copy(toW(L.pos)); l.target.position.copy(toW(L.target)); scene.add(l.target);
+    if (L.shadow) {
+      l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.bias = -0.0003; l.shadow.normalBias = 0.5;
+      if (l.isDirectionalLight) Object.assign(l.shadow.camera, { left: -300, right: 300, top: 300, bottom: -300, near: 1, far: 3000 });
+      else { l.shadow.camera.near = 20; l.shadow.camera.far = 4000; }
+    }
+  }
+  scene.add(l);
+}
+for (const E of job.emissive || []) {
+  const geo = E.shape === 'sphere' ? new THREE.SphereGeometry(E.size[0], 24, 16) : new THREE.BoxGeometry(...E.size);
+  const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(E.color).multiplyScalar(E.intensity ?? 1) });
+  const m = new THREE.Mesh(geo, mat); m.position.copy(toW(E.pos)); scene.add(m);
+}
+
+const camera = new THREE.PerspectiveCamera(40, W / H, 2, 8000);
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bokeh = new BokehPass(scene, camera, { focus: 300, aperture: 0.0002, maxblur: 0.01 });
+composer.addPass(bokeh);
+composer.addPass(new OutputPass());
+
+const loader = new LDrawLoader();
+loader.setConditionalLineMaterial(LDrawConditionalLineMaterial);
+loader.setPartsLibraryPath('ldraw/');
+loader.smoothNormals = true;
+await loader.preloadMaterials('ldraw/LDConfig.ldr');
+
+function prep(obj) {
+  obj.traverse(o => {
+    if (o.isMesh) {
+      o.castShadow = true; o.receiveShadow = true;
+      const tune = (m) => { if (m.roughness !== undefined) { m.roughness = Math.min(m.roughness, 0.35); } return m; };
+      Array.isArray(o.material) ? o.material.forEach(tune) : tune(o.material);
+    }
+    if (o.isLineSegments) o.visible = !o.isConditionalLine && !!job.edges;
+  });
+  return obj;
+}
+const textCache = new Map();
+let current = null, currentPath = null;
+async function setModel(path) {
+  if (path === currentPath) return;
+  if (!textCache.has(path)) textCache.set(path, await (await fetch(path)).text());
+  const g = await new Promise((res, rej) => loader.parse(textCache.get(path), res, rej));
+  if (current) { root.remove(current); current.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  current = prep(g); root.add(current); currentPath = path;
+}
+
+window.frameCount = job.frames.length;
+window.renderFrame = async (i) => {
+  const f = job.frames[i];
+  await setModel(f.ldr);
+  camera.fov = f.cam.fov ?? 40; camera.updateProjectionMatrix();
+  camera.position.copy(toW(f.cam.pos));
+  camera.up.set(0, 1, 0);
+  camera.lookAt(toW(f.cam.target));
+  if (f.cam.roll) camera.rotateZ(f.cam.roll * Math.PI / 180);
+  const d = f.dof || {};
+  const focus = d.focus ?? camera.position.distanceTo(toW(f.cam.target));
+  bokeh.uniforms.focus.value = focus;
+  bokeh.uniforms.aperture.value = d.aperture ?? 0;
+  bokeh.uniforms.maxblur.value = d.maxblur ?? 0.012;
+  bokeh.enabled = (d.aperture ?? 0) > 0;
+  composer.render();
+  return renderer.domElement.toDataURL('image/jpeg', 0.95);
+};
+window.ready = true;
+</script></body></html>
