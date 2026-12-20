@@ -49,7 +49,7 @@ ARM_R = M([-15.552, 9, 0, 0.985, -0.17, 0, 0.17, 0.985, 0, 0, 0, 1])
 ARM_L = M([15.552, 9, 0, 0.985, 0.17, 0, -0.17, 0.985, 0, 0, 0, 1])
 HAND_R = M([-23.69, 26.774, -9.898, 0.985, -0.12, 0.12, 0.17, 0.696, -0.696, 0, 0.707, 0.707])
 HAND_L = M([23.69, 26.774, -9.898, 0.985, 0.12, -0.12, -0.17, 0.696, -0.696, 0, 0.707, 0.707])
-# wrist axis: hand rotates about its own local Y axis
+# wrist axis: the hand pin runs along the hand's local Z axis
 YELLOW = 14
 
 
@@ -73,7 +73,7 @@ def minifig(place, fig, pose=None):
         a = -D(p['arm' + side])          # rotation about X: negative swings the arm forward (-Z is front)
         rot = sh @ Rx(a) @ inv(sh)
         out.append(line(armC, place @ rot @ arm, part))
-        out.append(line(fig.get('handC', sk), place @ rot @ hand @ Ry(D(p['hand' + side])), '3820.dat'))
+        out.append(line(fig.get('handC', sk), place @ rot @ hand @ Rz(D(p['hand' + side])), '3820.dat'))
     legC = fig.get('legC', 0)
     out.append(line(fig.get('hipC', legC), place @ T(0, 32, 0), '3815.dat'))
     out.append(line(legC, place @ HIP @ Rx(-D(p['legR'])) @ inv(HIP) @ HIP, '3816.dat'))

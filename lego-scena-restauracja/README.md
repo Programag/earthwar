@@ -1,24 +1,27 @@
-# Scena w restauracji (LEGO, stop-motion) – 9,7 s
+# Scena w restauracji (LEGO, stop-motion) – 9,67 s, z dźwiękiem
 
-Odtworzenie przesłanego klipu: cztery ujęcia o tym samym układzie i czasie trwania, w tym samym
-„filmowym” kadrze. Obraz z zaokrąglonymi rogami na czarnym tle, żółte napisy pod spodem, ciepłe światło
-i rozmyte tło.
+Odtworzenie przesłanego klipu. Cztery ujęcia mają ten sam układ i ten sam czas co oryginał,
+a także ten sam „filmowy” kadr: obraz z zaokrąglonymi rogami na czarnym tle, żółte napisy pod spodem,
+ciepłe światło i rozmyte tło.
 
-| Czas | Ujęcie |
-|---|---|
-| 0,0–1,6 s | Mężczyzna w czarnym garniturze wita gościa, machając rękami. W tle kwiaty w złotym wazonie, jasne okno i bordowa kotara. Napis: *„Ah, Landa, you are here.”* |
-| 1,6–4,2 s | Zbliżenie blondynki w zielonym żakiecie. Uśmiech zmienia się w zmartwioną minę, a z prawej wchodzi mężczyzna w czerni. |
-| 4,2–5,3 s | Kamera przesuwa się na oficera w szarym mundurze. |
-| 5,3–9,7 s | Zbliżenie uśmiechniętego oficera, w rogu zmartwiona kobieta, na końcu wyciemnienie. Napis: *„He’ll be running the security for the premiere.”* |
+| Czas | Ujęcie | Animacja |
+|---|---|---|
+| 0–1,63 s | Mężczyzna w czarnym garniturze wita gościa: płynnie unosi ręce, gestykuluje i macha dłonią. Napis *„Ah, Landa, you are here.”* | „na jedynkach”, czyli 30 póz/s |
+| 1,63–3,9 s | Zbliżenie blondynki. Z prawej wchodzi mężczyzna w czerni, a ona przestaje się uśmiechać (podmiana twarzy jak w stop-motion). Potem powoli spuszcza głowę, a kamera delikatnie najeżdża. | „na dwójkach”, czyli 15 póz/s |
+| 3,9–5,35 s | Płynna jazda kamery na oficera w szarym mundurze. Napis *„Emmanuelle, this is Colonel Hans Landa of the SS”* | 15 póz/s |
+| 5,35–8,5 s | Zbliżenie oficera, który mówi i lekko porusza głową, a w rogu zmartwiona kobieta. Napis *„He’ll be running the security for the premiere.”*, potem wyciemnienie (8,13–8,5 s) i czarny ekran do końca dźwięku. | 15 póz/s |
+
+Ruchy są wyliczane z póz kluczowych i płynnie interpolowane. Kamera lekko się kołysze, jak przy filmowaniu z ręki.
+Czasy napisów, cięć i wyciemnienia zmierzono klatka po klatce w oryginale.
 
 ## Pliki
 
 - `scena_restauracja_lego.mp4`: gotowy film, 1440×1080 (4:3), 30 kl./s.
-  Animacja ma 15 póz na sekundę, czyli każda poza trwa 2 klatki, jak w prawdziwym stop-motion.
-  Film nie ma dźwięku.
+  **Ścieżka dźwiękowa pochodzi z przesłanego klipu.** Prawa do niej mają jego autor i twórcy filmu,
+  o tym trzeba pamiętać przy publikacji.
 - `ujecie1_powitanie.ldr`, `ujecie2_kobieta.ldr`, `ujecie4_oficer.ldr`: przykładowe pozy z ujęć do otwarcia w BrickLink Studio.
-- `klatki_studio.zip`: wszystkie 146 póz (`frame_001.ldr` … `frame_146.ldr`) do animacji poklatkowej w Studio.
-- `zrodla/`: generator scen i póz (`film_gen.py`, `ldlib.py`), renderer (three.js) i skrypt montażu (`compose.py`).
+- `klatki_studio.zip`: wszystkie 155 póz (`frame_001.ldr` … `frame_155.ldr`) do animacji poklatkowej w Studio.
+- `zrodla/`: generator scen i animacji (`film_gen.py`, `ldlib.py`), renderer (three.js) i skrypt montażu (`compose.py`).
 
 ## Użyte elementy (biblioteka LDraw / Studio)
 
@@ -35,16 +38,17 @@ i rozmyte tło.
 Studio nie animuje rąk ani głów ludzików. Moduł Animation ma tylko efekty *Building sequence* i *Revolve*.
 Scenę robi się więc poklatkowo:
 
-1. Rozpakuj `klatki_studio.zip` i otwórz pierwszy plik w Studio (*File → Open*).
+1. Rozpakuj `klatki_studio.zip` i otwieraj kolejne pliki w Studio (*File → Open*).
 2. Ustaw kamerę jak w filmie:
-   - **ujęcie 1** (klatki 1–25): zbliżenie mężczyzny,
-   - **ujęcie 2** (26–63): zbliżenie kobiety,
-   - **ujęcie 3** (64–80): przesunięcie kamery w lewo i lekko w górę,
-   - **ujęcie 4** (81–146): zbliżenie oficera.
+   - **ujęcie 1** (klatki 1–49): zbliżenie mężczyzny,
+   - **ujęcie 2** (50–84): zbliżenie kobiety,
+   - **ujęcie 3** (85–107): przesunięcie kamery w lewo i lekko w górę,
+   - **ujęcie 4** (108–155): zbliżenie oficera.
 3. Dla każdej klatki kliknij **Render → Photoreal → Add to Queue**. Potem w zakładce **Queue** kliknij **Start rendering**.
-4. Połącz obrazy w film z prędkością 15 kl./s, np.:
-   `ffmpeg -framerate 15 -i frame_%03d.png -c:v libx264 -pix_fmt yuv420p scena.mp4`.
-   Napisy i ramkę dodaj w edytorze wideo.
+4. Połącz obrazy w edytorze wideo:
+   - ujęcie 1 po 1 klatce filmu na pozę (30 kl./s),
+   - pozostałe ujęcia po 2 klatki filmu na pozę,
+   - na końcu dodaj napisy i dźwięk.
 
 Rozmycie tła w filmie to efekt głębi ostrości, jak w aparacie telefonu. Jeśli Twój render ze Studio
 ma ostre tło, możesz je rozmyć w edytorze wideo albo użyć ostrych klatek bez zmian.
