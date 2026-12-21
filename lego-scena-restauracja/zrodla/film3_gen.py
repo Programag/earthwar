@@ -92,7 +92,7 @@ F23 = {fr['n']: fr for fr in S23['frames']}
 E_O, E_W = np.array(S23['E_O']), np.array(S23['E_W'])
 O_TORSO = (0.0, -24.0, 25.0)                                        # standing(x, ground, z)
 W_TORSO = (float(E_W[0]), float(E_W[1] + 24 - 9.37 + 72), float(E_W[2] + 12.27))
-MAN_END = (85.5, -18.7, 11.0)
+MAN_END = (92.3, -18.8, 8.2)
 DINER = [dict(hair='3901.dat', hairC=BLACK, head='3626bp01.dat', torso='973p18.dat', torsoC=BLACK, legC=BLACK),
          dict(hair='21788.dat', hairC=BLACK, head='3626bp01.dat', torso='973pu3.dat', torsoC=DBG, legC=DBG),
          dict(hair='3901.dat', hairC=DBROWN, head='3626bp01.dat', torso='973p18.dat', torsoC=BLACK, legC=BLACK),
@@ -117,7 +117,7 @@ def lobby():
 
 def man_place(n):
     """The man walks in from the right (frames 54-66), measured from his head blob."""
-    keys = [(0, 150), (54, 150), (56, 103), (58, 96), (60, 92), (62, 80), (64, 74), (65, 75), (66, MAN_END[0])]
+    keys = [(0, 157), (54, 157), (56, 110), (58, 103), (60, 99), (62, 87), (64, 81), (65, 82), (66, MAN_END[0])]
     for (a, xa), (b, xb) in zip(keys, keys[1:]):
         if a <= n <= b:
             x = xa + (xb - xa) * (n - a) / max(1, b - a); break
@@ -145,7 +145,7 @@ def shot23(n):
     L += minifig(standing(*O_TORSO, -20), OFFICER, dict(headRoll=fr['officer_roll'], headYaw=20, armR=2, armL=-14))
     face = 0 if n < 66 else 180
     tilt = 0 if n < 145 else min(14.0, (n - 145) * 0.9)          # she lowers her head during the tilt-up
-    L += scaled_hair(minifig(standing(*W_TORSO, 0), WOMAN, dict(face=face, headRoll=fr['woman_roll'], headTilt=tilt, armR=4, armL=4)))
+    L += scaled_hair(minifig(standing(*W_TORSO, 0), WOMAN, dict(face=face, headYaw=fr['woman_yaw'], headRoll=fr['woman_roll'], headTilt=tilt, armR=4, armL=4)))
     mx, mp = man_place(n)
     L += minifig(standing(mx, MAN_END[1], MAN_END[2], 120), MAN, mp)
     cam = np.array(fr['cam'])

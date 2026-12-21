@@ -16,6 +16,11 @@ zmierzone w oryginale.
    - Wzajemne ustawienie postaci w 3D wynika z klatek, w których widać oczy obojga.
    - Mężczyzna w czerni wchodzi z prawej w klatkach 54–66. Jego tor odczytano z położenia głowy i dłoni.
 3. **Podmiana twarzy kobiety** (uśmiech na zmartwienie) jest dokładnie w tej samej klatce co w oryginale (nr 66).
+   **Obrót jej głowy** zmierzono względem szyi, która przy obrocie zostaje na osi głowy:
+   - do klatki ~87 twarz jest frontalna,
+   - potem w kolejnych krokach stop-motion obraca się w lewo kadru, w stronę oficera, aż do ok. 38–39°.
+   Solver kamery uwzględnia, że oczy przesuwają się przez obrót głowy, a nie przez ruch kamery.
+   Tor kamery i przechylenia głów są wygładzone, żeby szum pomiaru nie powodował drgań.
 4. **Rytm animacji:** ujęcie 1 ma nową pozę w każdej klatce, a dalej kolejne pozy trwają po 2 klatki, jak w oryginale.
 5. **Czasy cięć, napisów, wyciemnienia** (8,13–8,5 s) **i czarnego ekranu do końca** są takie same jak w oryginale.
    Wielkość i położenie napisów też zmierzono.

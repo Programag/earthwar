@@ -17,6 +17,27 @@ for n in range(min(ks), max(ks) + 1):
         woman[n] = woman[a] + (woman[b] - woman[a]) * (n - a) / (b - a)
 
 
+# woman's head turn (world yaw, + = face turns towards screen-left / the officer), measured from eyes vs neck
+YAW_KEYS = [(0, 2.0), (87, 2.0), (90, 9.0), (95, 17.0), (99, 23.0), (104, 27.0), (110, 33.0), (116, 36.0),
+            (124, 38.0), (140, 39.0), (247, 39.0)]
+def yaw_curve(n):
+    for (a, ya), (b, yb) in zip(YAW_KEYS, YAW_KEYS[1:]):
+        if a <= n <= b:
+            u = (n - a) / (b - a); u = u * u * (3 - 2 * u)
+            return ya + (yb - ya) * u
+    return YAW_KEYS[-1][1]
+W_YAW = {}
+for n in range(49, 248):
+    held = n > 49 and woman.get(n) is not None and woman.get(n - 1) is not None and \
+        np.abs(np.asarray(woman[n]) - np.asarray(woman[n - 1])).max() < 0.4
+    W_YAW[n] = W_YAW[n - 1] if held else yaw_curve(n)
+
+def Ry(a):
+    c, s_ = math.cos(math.radians(a)), math.sin(math.radians(a))
+    return np.array([[c, 0, s_], [0, 1, 0], [-s_, 0, c]])
+E_LOC = np.array([0.0, 9.37, -12.27])          # woman's eye midpoint relative to her head origin (neck)
+
+
 def eye_cam_coords(pair, who):
     mid = pair.mean(0); sp = np.linalg.norm(pair[1] - pair[0])
     Z = DIST_K * f * SP[who] / sp
@@ -32,10 +53,11 @@ for n in range(135, 163):
     if officer.get(n) is not None and woman.get(n) is not None:
         co, _ = eye_cam_coords(officer[n], 'officer')
         cw, _ = eye_cam_coords(woman[n], 'woman')
-        rel.append(cw - co)
+        rel.append(cw - co - Ry(W_YAW[n]) @ E_LOC)
 REL = np.median(np.array(rel), 0)
-E_W = E_O + REL
-print('woman eyes relative to officer eyes (LDU):', REL.round(1))
+H_W = E_O + REL                                 # woman's head origin
+E_W = H_W + E_LOC                               # her eyes when looking straight ahead
+print('woman head origin relative to officer eyes (LDU):', REL.round(1))
 
 frames = {}
 for n in range(49, 248):
@@ -44,11 +66,11 @@ for n in range(49, 248):
     if o is not None:
         c, ro = eye_cam_coords(o, 'officer'); cams.append(('o', E_O - c))
     if w is not None and n <= 162:
-        c, rw = eye_cam_coords(w, 'woman'); cams.append(('w', E_W - c))
+        c, rw = eye_cam_coords(w, 'woman'); cams.append(('w', H_W + Ry(W_YAW[n]) @ E_LOC - c))
     if not cams:
         cam = frames[n - 1]['cam']
     elif len(cams) == 2:
-        k = min(1.0, max(0.0, (n - 140) / 20.0))       # hand over from the woman to the officer
+        k = min(1.0, max(0.0, (n - 134) / 8.0))        # hand over from the woman to the officer
         cam = (1 - k) * cams[1][1] + k * cams[0][1]
     else:
         cam = cams[0][1]
@@ -63,6 +85,22 @@ for n in range(49, 248):
     for k in last:
         if frames[n][k] is None: frames[n][k] = last[k]
         last[k] = frames[n][k]
+
+for k, win in (('woman_roll', 15), ('officer_roll', 15)):
+    vals = np.array([frames[n][k] for n in range(49, 248)])
+    pad = np.pad(vals, win // 2, mode='edge'); sm = np.convolve(pad, np.ones(win) / win, mode='valid')
+    for i, n in enumerate(range(49, 248)):
+        frames[n][k] = float(sm[i] * 0.6)
+for n in range(49, 248):
+    frames[n]['woman_yaw'] = float(W_YAW[n])
+# camera path: remove measurement jitter (median 7, then mean 5) - keeps the real moves, drops the shake
+C = np.array([frames[n]['cam'] for n in range(49, 248)])
+pad = np.pad(C, ((3, 3), (0, 0)), mode='edge')
+med = np.array([np.median(pad[i:i + 7], 0) for i in range(len(C))])
+pad = np.pad(med, ((2, 2), (0, 0)), mode='edge')
+sm = np.array([pad[i:i + 5].mean(0) for i in range(len(C))])
+for i, n in enumerate(range(49, 248)):
+    frames[n]['cam'] = sm[i].tolist()
 
 # the man: his hand blob (bottom right) -> 3D position at the woman's depth
 man = json.load(open('man2.json'))
@@ -87,7 +125,7 @@ for n in range(55, 67):
     if bl:
         b = max(bl, key=lambda b: b[0])
         entr[n] = to_world(b[1], n, E_W[2]).tolist()
-json.dump(dict(fov=FOV, E_O=E_O.tolist(), E_W=E_W.tolist(), man_hand=MAN_HAND.tolist(), man_head=MAN_HEAD_TOPVIS.tolist(),
+json.dump(dict(fov=FOV, E_O=E_O.tolist(), E_W=E_W.tolist(), H_W=H_W.tolist(), man_hand=MAN_HAND.tolist(), man_head=MAN_HEAD_TOPVIS.tolist(),
                man_entrance=entr, frames=[frames[n] for n in range(49, 248)]), open('shot23_solution.json', 'w'))
 print('man hand', MAN_HAND.round(1), 'man head (visible part)', MAN_HEAD_TOPVIS.round(1))
 for n in (49, 66, 90, 110, 130, 140, 150, 160, 170, 200, 247):
