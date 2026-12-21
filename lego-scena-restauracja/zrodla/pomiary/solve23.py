@@ -95,10 +95,10 @@ for n in range(49, 248):
     frames[n]['woman_yaw'] = float(W_YAW[n])
 # camera path: remove measurement jitter (median 7, then mean 5) - keeps the real moves, drops the shake
 C = np.array([frames[n]['cam'] for n in range(49, 248)])
-pad = np.pad(C, ((3, 3), (0, 0)), mode='edge')
-med = np.array([np.median(pad[i:i + 7], 0) for i in range(len(C))])
-pad = np.pad(med, ((2, 2), (0, 0)), mode='edge')
-sm = np.array([pad[i:i + 5].mean(0) for i in range(len(C))])
+pad = np.pad(C, ((2, 2), (0, 0)), mode='edge')
+med = np.array([np.median(pad[i:i + 5], 0) for i in range(len(C))])
+pad = np.pad(med, ((1, 1), (0, 0)), mode='edge')
+sm = np.array([pad[i:i + 3].mean(0) for i in range(len(C))])
 for i, n in enumerate(range(49, 248)):
     frames[n]['cam'] = sm[i].tolist()
 

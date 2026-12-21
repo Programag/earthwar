@@ -60,14 +60,15 @@ def minifig(place, fig, pose=None):
                headYaw (+ = turn to figure's left), headTilt, headRoll, face (0 or 180: 2-sided heads)
     """
     p = dict(armR=0, armL=0, handR=0, handL=0, legR=0, legL=0, headYaw=0, headTilt=0, headRoll=0, face=0,
-             splayR=0, splayL=0)
+             splayR=0, splayL=0, faceYaw=0)
     p.update(pose or {})
     sk = fig.get('skin', YELLOW)
     out = []
     head = NECK @ Ry(D(p['headYaw'])) @ Rx(D(p['headTilt'])) @ Rz(D(p['headRoll']))
     if fig.get('hair'):
         out.append(line(fig['hairC'], place @ head, fig['hair']))
-    out.append(line(sk, place @ head @ Ry(D(p['face'])), fig['head']))
+    # faceYaw turns only the head piece inside the hair (as on a real minifig: the hair stays put)
+    out.append(line(sk, place @ head @ Ry(D(p['faceYaw'])) @ Ry(D(p['face'])), fig['head']))
     out.append(line(fig['torsoC'], place, fig['torso']))
     armC = fig.get('armC', fig['torsoC'])
     for side, sh, arm, hand, part in (('R', SH_R, ARM_R, HAND_R, '3818.dat'), ('L', SH_L, ARM_L, HAND_L, '3819.dat')):

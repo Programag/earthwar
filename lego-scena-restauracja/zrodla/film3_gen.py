@@ -20,9 +20,9 @@ W, H = (int(sys.argv[1]), int(sys.argv[2])) if len(sys.argv) > 2 else (1440, 810
 ONLY = [int(x) for x in sys.argv[3].split(',')] if len(sys.argv) > 3 else None
 
 BLACK, WHITE, DBG, SANDG, BLY, RB, DRED, RED, GREEN, PGOLD, DBROWN, TAN = 0, 15, 72, 378, 226, 70, 320, 4, 2, 297, 308, 19
-MAN = dict(hair='3901.dat', hairC=BLACK, head='3626bp01.dat', torso='973p18.dat', torsoC=BLACK, legC=BLACK)
-WOMAN = dict(hair='40251.dat', hairC='0x2F0D080', head='3626cp8s.dat', torso='973pbj.dat', torsoC=SANDG, legC=SANDG)
-OFFICER = dict(hair='3901.dat', hairC=RB, head='3626bp01.dat', torso='973pu3.dat', torsoC='0x24A4E54', legC='0x24A4E54')
+MAN = dict(hair='3901.dat', hairC=BLACK, head='3626bp01.dat', torso='xtorso_man.dat', torsoC=BLACK, legC=BLACK)
+WOMAN = dict(hair='40251.dat', hairC='0x2F0D080', head='3626cp8s.dat', torso='xtorso_woman.dat', torsoC=SANDG, legC=SANDG)
+OFFICER = dict(hair='3901.dat', hairC=RB, head='3626bp01.dat', torso='xtorso_officer.dat', torsoC='0x24A4E54', legC='0x24A4E54')
 
 
 def cam_dict(pos, cy, cp, fov):
@@ -145,7 +145,7 @@ def shot23(n):
     L += minifig(standing(*O_TORSO, -20), OFFICER, dict(headRoll=fr['officer_roll'], headYaw=20, armR=2, armL=-14))
     face = 0 if n < 66 else 180
     tilt = 0 if n < 145 else min(14.0, (n - 145) * 0.9)          # she lowers her head during the tilt-up
-    L += scaled_hair(minifig(standing(*W_TORSO, 0), WOMAN, dict(face=face, headYaw=fr['woman_yaw'], headRoll=fr['woman_roll'], headTilt=tilt, armR=4, armL=4)))
+    L += scaled_hair(minifig(standing(*W_TORSO, 0), WOMAN, dict(face=face, faceYaw=fr['woman_yaw'], armR=4, armL=4)))
     mx, mp = man_place(n)
     L += minifig(standing(mx, MAN_END[1], MAN_END[2], 120), MAN, mp)
     cam = np.array(fr['cam'])
@@ -168,9 +168,9 @@ LIGHTS = [
     dict(type='hemi', sky='#ffd9a8', ground='#1e0e06', intensity=0.12, shots=[2, 3, 4]),
     dict(type='spot', color='#ffcf98', intensity=2.2, pos=[-230, -200, -90], target=[30, -85, 15],
          angle=0.55, penumbra=1.0, shadow=True, shots=[2, 3, 4]),
-    dict(type='spot', color='#ffe2b8', intensity=15.0, pos=[170, -240, 240], target=[35, -95, 20],
+    dict(type='spot', color='#ffe2b8', intensity=15.0, pos=[190, -120, 240], target=[35, -95, 20],
          angle=0.5, penumbra=0.9, shots=[2, 3, 4]),                                       # rim from back right
-    dict(type='spot', color='#ffd9a0', intensity=9.0, pos=[-130, -220, 240], target=[10, -100, 25],
+    dict(type='spot', color='#ffd9a0', intensity=9.0, pos=[-150, -115, 240], target=[10, -100, 25],
          angle=0.5, penumbra=0.9, shots=[2, 3, 4]),                                       # rim from back left
     dict(type='point', color='#ffb870', intensity=30000, pos=[60, -200, 260], decay=2, shots=[2, 3, 4]),
 ]
