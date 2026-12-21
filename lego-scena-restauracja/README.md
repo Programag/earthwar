@@ -33,6 +33,21 @@ zmierzone w oryginale.
 Ścieżka dźwiękowa pochodzi z przesłanego klipu. Prawa do niej mają jego autor i twórcy filmu,
 o tym trzeba pamiętać przy publikacji.
 
+## Ruch kamery i postaci (ujęcia 2–4)
+
+**Kamera:**
+- Do klatki 95 stoi nieruchomo, jak w oryginale. W klatce 66, przy podmianie głowy kobiety, raz lekko się przesuwa: w oryginale cały kadr zjeżdża wtedy o ~13 px.
+- Potem płynnie jedzie w górę i w lewo po gładkiej krzywej (spline), w rytmie stop-motion oryginału.
+
+**Kobieta:** od klatki 66 ma tułów obrócony o ok. 7° w stronę wchodzącego mężczyzny (zmierzone z linii ramion). Twarz obraca się wewnątrz peruki.
+
+**Tło:**
+- za kobietą są dwie bordowo-brązowe kotary z fałdami (`czesci_wlasne/xcurtain.dat`),
+- za jej lewym ramieniem stoi rozmyta postać,
+- u góry po lewej świecą ciepłe lampy,
+- złota ściana z lampami rozjaśnia się płynnie w czasie jazdy kamery,
+- stolik z gośćmi po lewej pojawia się dopiero od klatki ~120, kiedy kamera go odkrywa.
+
 ## Fotorealizm (wygląd zdjęć stop-motion)
 
 Klatki renderuje fizycznie silnik Cycles (Blender 4.2), metodą śledzenia promieni (path tracing). Dzięki temu są:

@@ -93,12 +93,21 @@ for k, win in (('woman_roll', 15), ('officer_roll', 15)):
         frames[n][k] = float(sm[i] * 0.6)
 for n in range(49, 248):
     frames[n]['woman_yaw'] = float(W_YAW[n])
-# camera path: remove measurement jitter (median 7, then mean 5) - keeps the real moves, drops the shake
+# camera path: in the reference the camera stands still until ~frame 95 (only the actors move), then it
+# cranes up-left. Static part = median, moving part = smoothing spline anchored to the static position.
+from scipy.interpolate import UnivariateSpline
 C = np.array([frames[n]['cam'] for n in range(49, 248)])
-pad = np.pad(C, ((2, 2), (0, 0)), mode='edge')
-med = np.array([np.median(pad[i:i + 5], 0) for i in range(len(C))])
-pad = np.pad(med, ((1, 1), (0, 0)), mode='edge')
-sm = np.array([pad[i:i + 3].mean(0) for i in range(len(C))])
+N = np.arange(49, 248)
+# the camera gets nudged once, when the woman's head is swapped (frame 66): two static set-ups
+staticA = np.median(C[(N >= 49) & (N <= 65)], 0)
+static = np.median(C[(N >= 66) & (N <= 95)], 0)
+C2 = C.copy(); C2[N <= 95] = static
+w = np.where(N <= 95, 8.0, 1.0)
+sm = np.stack([UnivariateSpline(N, C2[:, j], w=w, k=3, s=len(N) * 0.35)(N) for j in range(3)], 1)
+sm[N <= 95] = static
+blend = np.clip((N - 95) / 6.0, 0, 1)[:, None]
+sm = static * (1 - blend) + sm * blend
+sm[N <= 65] = staticA
 for i, n in enumerate(range(49, 248)):
     frames[n]['cam'] = sm[i].tolist()
 

@@ -94,26 +94,30 @@ O_TORSO = (0.0, -24.0, 25.0)                                        # standing(x
 W_TORSO = (float(E_W[0]), float(E_W[1] + 24 - 9.37 + 72), float(E_W[2] + 12.27))
 _hand = np.array(S23['man_hand'])                                  # his visible (left) hand, measured
 _torso = _hand - (Ry(D(120)) @ np.array([23.69, 26.77, -9.9, 0.0]))[:3]
-MAN_END = (float(_torso[0]), float(_torso[1] + 72 + 10), float(_torso[2]))
+MAN_END = (float(_torso[0]), float(_torso[1] + 72), float(_torso[2]))
 DINER = [dict(hair='3901.dat', hairC=BLACK, head='3626bp01.dat', torso='973p18.dat', torsoC=BLACK, legC=BLACK),
          dict(hair='21788.dat', hairC=BLACK, head='3626bp01.dat', torso='973pu3.dat', torsoC=DBG, legC=DBG),
          dict(hair='3901.dat', hairC=DBROWN, head='3626bp01.dat', torso='973p18.dat', torsoC=BLACK, legC=BLACK),
          dict(hair='40251.dat', hairC=BLACK, head='3626cp8s.dat', torso='973pbj.dat', torsoC=DRED, legC=DRED)]
 
 
-def lobby():
+def lobby(n=999):
     L = []
     # dark wooden panels / curtain folds behind the woman (right half in shot 2)
-    for x, z in ((104, 150), (122, 150), (170, 215), (188, 215)):
-        for k in range(-11, 4):
-            L.append(line(DBROWN, T(x, 24 * k, z), '3062b.dat'))
+    # two curtains behind the woman's right side (measured: x 53..107 at z 150 and x 160..300 at z 220)
+    L.append(line('0x2783222', T(80, -250, 150) @ M([0, 0, 0, 0.9, 0, 0, 0, 1, 0, 0, 0, 1]), 'xcurtain.dat'))
+    L.append(line('0x25A2418', T(230, -250, 220) @ M([0, 0, 0, 2.4, 0, 0, 0, 1, 0, 0, 0, 1]), 'xcurtain.dat'))
+    # a guest standing behind the woman's left shoulder (out of focus in the reference)
+    L += minifig(standing(18, 20, 110, 15), dict(hair='3901.dat', hairC=BLACK, head='3626bp01.dat', torso='973p18.dat',
+                                                torsoC=DBG, legC=DBG), {'armR': -4, 'armL': -4})
     # dark pillar at the left edge of the officer close-up (close to the camera, blurred)
     for k in range(-12, 3):
         L.append(line(DBROWN, T(-62, 24 * k, 70), '3062b.dat'))
         L.append(line(DBROWN, T(-62, 24 * k, 90), '3062b.dat'))
     # guests in the background (seated -> heads low)
     for (x, g, z, yaw), fig in zip([(-35, 45, 160, 20), (60, 40, 230, -30), (-130, 45, 200, 40), (215, 40, 250, -20)], DINER):
-        L += minifig(standing(x, g, z, yaw), fig, {'armR': 20, 'armL': 35})
+        if x < 0 and n < 120: continue          # the table on the left only comes into view during the crane-up
+        L += minifig(standing(x, g, z, yaw), fig, {'armR': -6, 'armL': -6})
     return L
 
 
@@ -144,11 +148,15 @@ def scaled_hair(lines_, k=1.12):
 
 def shot23(n):
     fr = F23[n]
-    L = lobby()
-    L += minifig(standing(*O_TORSO, -4), OFFICER, dict(headRoll=fr['officer_roll'], headYaw=4, armR=2, armL=-14))
+    L = lobby(n)
+    oa = -40 if n < 150 else -14       # in the woman's close-up only the edge of his tunic is visible, no hands
+    off = minifig(standing(*O_TORSO, -4), OFFICER, dict(headRoll=fr['officer_roll'], headYaw=4, armR=oa, armL=oa))
+    if n < 150: off = [l for l in off if not l.endswith('3820.dat')]   # his hands are never seen in the close-up
+    L += off
     face = 0 if n < 66 else 180
     tilt = 0 if n < 145 else min(14.0, (n - 145) * 0.9)          # she lowers her head during the tilt-up
-    L += scaled_hair(minifig(standing(*W_TORSO, 0), WOMAN, dict(face=face, faceYaw=fr['woman_yaw'], armR=4, armL=4)))
+    body = -7.0 if n >= 66 else 0.0
+    L += scaled_hair(minifig(standing(*W_TORSO, body), WOMAN, dict(face=face, faceYaw=fr['woman_yaw'] - body, armR=-8, armL=-8)))
     mx, mp = man_place(n)
     L += minifig(standing(mx, MAN_END[1], MAN_END[2], 120), MAN, mp)
     cam = np.array(fr['cam'])
@@ -182,10 +190,10 @@ EMISSIVE = [
     # lobby: golden wall, bright tall lamps / windows, warm glow top left of shot 2
     dict(pos=[40, -120, 330], size=[900, 600, 4], color='#b07a2c', intensity=0.85, shots=[2, 3, 4], fade=[100, 145, 0.0, 1.0]),
     dict(pos=[40, -120, 329], size=[900, 600, 4], color='#2c160a', intensity=1.0, shots=[2, 3, 4], fade=[100, 145, 1.0, 0.0]),
-    dict(pos=[-70, -190, 300], size=[170, 120, 4], color='#e8b46a', intensity=1.3, shots=[2]),
+    dict(pos=[-135, -205, 300], size=[24], shape='sphere', color='#ffd49a', intensity=2.2, shots=[2]),
+    dict(pos=[-60, -235, 330], size=[17], shape='sphere', color='#ffe2b8', intensity=1.8, shots=[2]),
     dict(pos=[183, -148, 300], size=[88, 183, 4], color='#fff0d6', intensity=2.2, shots=[2, 3, 4], fade=[100, 145, 0.0, 1.0]),
     dict(pos=[330, -171, 300], size=[60, 110, 4], color='#ffe8c8', intensity=1.8, shots=[2, 3, 4], fade=[100, 145, 0.0, 1.0]),
-    dict(pos=[-60, -175, 260], size=[150, 110, 4], color='#ffd9a0', intensity=1.6),
     dict(pos=[260, -60, 300], size=[40, 90, 4], color='#ffe0b0', intensity=1.3, shots=[2, 3, 4], fade=[100, 145, 0.0, 1.0]),
 ]
 
