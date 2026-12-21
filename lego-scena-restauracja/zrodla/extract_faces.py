@@ -112,13 +112,52 @@ def save(name, title, lines):
                 "0 BFC CERTIFY CCW\n\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 3626b.dat\n" + '\n'.join(lines) + '\n')
 
 
+
+PHOTO = '/root/.claude/uploads/373fc44d-fc3e-59e6-a327-bfd08b60b87f/15409b68-image.jpg'
+def trace_photo(s_rng=(-6.4, 6.4), y_rng=(6.0, 18.5)):
+    """Classic smile print from a frontal studio photo: silhouette 88..678 px (r = 13 LDU), eyes at y = 480 px,
+    24 px per LDU vertically (full-radius band 275..625 px = y 4..18 on the LDraw head)."""
+    im = cv2.imread(PHOTO)
+    cx, k_r, v_eye, k_v = 384.5, 297.0 * R / 13.0, 480.5, 24.5
+    ss = np.arange(s_rng[0], s_rng[1], STEP); ys = np.arange(y_rng[0], y_rng[1], STEP)
+    S, Y = np.meshgrid(ss, ys)
+    tex = cv2.remap(im, (cx + k_r * np.sin(S / R)).astype(np.float32), (v_eye + (Y - 10.0) * k_v).astype(np.float32), cv2.INTER_CUBIC)
+    V = cv2.cvtColor(tex, cv2.COLOR_BGR2HSV)[..., 2].astype(np.float32)
+    v_skin = np.percentile(V, 70); v_ink = np.percentile(V, 1)
+    alpha = np.clip((v_skin - V) / (v_skin - v_ink), 0, 1)
+    return tex, cv2.GaussianBlur(alpha, (0, 0), 1.0), ss, ys
+
+
+SAD = '/tmp/claude-0/s/567937301956/scratchpad/dl_sadhead/sad.jpg'
+def trace_sad(s_rng=(-7.8, 7.8), y_rng=(4.0, 18.5)):
+    """Worried print from The Minifig Co. 'Sad Head' product render: head axis x = 537.5 px, r = 263.5 px (13 LDU),
+    turned -33.6 deg (from the two eye positions), eyes at y = 557 px, 21.1 px per LDU vertically.
+    White specular stripes crossing the ink are bridged with a horizontal closing."""
+    im = cv2.imread(SAD)
+    cx, rpx, th0, v_eye, k_v = 537.5, 263.5, math.radians(-33.6), 557.0, 21.1
+    ss = np.arange(s_rng[0], s_rng[1], STEP); ys = np.arange(y_rng[0], y_rng[1], STEP)
+    S, Y = np.meshgrid(ss, ys)
+    mx = (cx + rpx * np.sin(th0 + S / 13.0)).astype(np.float32); my = (v_eye + (Y - 10.0) * k_v).astype(np.float32)
+    tex = cv2.remap(im, mx, my, cv2.INTER_CUBIC)
+    hsv = cv2.cvtColor(tex, cv2.COLOR_BGR2HSV).astype(np.float32)
+    V, Sat = hsv[..., 2], hsv[..., 1]
+    v_skin = np.percentile(V[Sat > 150], 50); v_ink = np.percentile(V, 1)
+    alpha = np.clip((v_skin - V) / (v_skin - v_ink), 0, 1)
+    stripe = (V > 200) & (Sat < 90)                                      # white specular stripes
+    alpha[stripe] = 0
+    a8 = (alpha * 255).astype(np.uint8)
+    closed = cv2.morphologyEx(a8, cv2.MORPH_CLOSE, np.ones((1, 49), np.uint8))
+    a8 = np.where(cv2.dilate(stripe.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0, closed, a8)   # fill only the stripes
+    a8[:, :12] = 0; a8[:, -12:] = 0                                         # ignore the shaded rim at the edges
+    return tex, cv2.GaussianBlur(a8.astype(np.float32) / 255, (0, 0), 1.0), ss, ys
+
 tr = json.load(open('/tmp/claude-0/s/567937301956/scratchpad/match/track23.json'))
 m1 = {m['n']: m for m in json.load(open('/tmp/claude-0/s/567937301956/scratchpad/match/shot1_meas.json'))}
 
 jobs = {
     'man': dict(n=2, eyes=m1[2]['eyes'], s=(-9.6, 9.6), y=(6.8, 19.6), yaw=-4.0),
     'woman_smile': dict(n=57, eyes=tr['woman']['57'], s=(-6.4, 6.4), y=(6.0, 18.6), yaw=0.0, s_eye=3.5 * 63 / 76.5),
-    'woman_worried': dict(n=75, eyes=tr['woman']['75'], s=(-6.6, 6.6), y=(4.2, 18.6), yaw=-2.0, s_eye=3.5 * 64 / 77),
+    'woman_worried': dict(n=75, eyes=tr['woman']['75'], s=(-7.6, 7.6), y=(3.6, 19.0), yaw=-2.0, s_eye=3.67),
     'officer': dict(n=200, eyes=tr['officer']['200'], s=(-6.8, 6.8), y=(6.2, 18.6), yaw=0.0, s_eye=3.5 * 68 / 83),
 }
 polys = {}
@@ -128,12 +167,21 @@ def eyes_of(key, n):
     if key == 'man': return m1[n]['eyes']
     return tr['woman' if key.startswith('woman') else 'officer'][str(n)]
 for key, j in jobs.items():
+    if key in ('officer', 'woman_smile'):
+        tex, alpha, ss, ys = trace_photo()
+        tex = tex.astype(np.uint8); FRS = []
+    elif key == 'woman_worried':
+        tex, alpha, ss, ys = trace_sad()
+        tex = tex.astype(np.uint8); FRS = []
+    else:
+        FRS = FR[key]
     acc = None; texs = []
-    for n in FR[key]:
+    for n in FRS:
         tex, alpha, ss, ys = unwrap(n, eyes_of(key, n), j['s'], j['y'], yaw_deg=j['yaw'], s_eye=j.get('s_eye', S_EYE))
         acc = alpha if acc is None else acc + alpha; texs.append(tex.astype(np.float32))
-    alpha = cv2.GaussianBlur(acc / len(FR[key]), (0, 0), 1.2)
-    tex = (sum(texs) / len(texs)).astype(np.uint8)
+    if FRS:
+        alpha = cv2.GaussianBlur(acc / len(FRS), (0, 0), 1.2)
+        tex = (sum(texs) / len(texs)).astype(np.uint8)
     H, W = alpha.shape
     mask = (alpha > 0.5).astype(np.uint8) * 255                     # edge = half-way between ink and plastic
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)))
@@ -148,9 +196,7 @@ for key, j in jobs.items():
     if key == 'man':
         # keep the directly traced left cheek line, but drop background specks beyond it
         P = [q for q in P if cen(q)[0] > -8.6 and len(q[0]) > 4]
-    if key == 'woman_worried':
-        right = [q for q in P if cen(q)[0] > 2.0 and cen(q)[1] < 8.5]
-        P = [q for q in P if not (cen(q)[0] < -2.0 and cen(q)[1] < 8.5)] + [(q[0] * [-1, 1], [h * [-1, 1] for h in q[1]]) for q in right]
+
     polys[key] = P
     # check image: the traced outline drawn over the (averaged) photo texture
     vis = cv2.resize(tex, (W * 2, H * 2), interpolation=cv2.INTER_CUBIC)

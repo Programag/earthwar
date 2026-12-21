@@ -3,8 +3,8 @@ import json, math, numpy as np
 W, H = 944, 530
 FOV = 60.0
 f = (H / 2) / math.tan(math.radians(FOV) / 2)
-DIST_K = 1.04                      # real heads look slightly smaller relative to the eyes than LDraw prints
-SP = {'officer': 7.0 * 0.96 / 1.28, 'woman': 7.33 * 0.92 / 1.25}
+DIST_K = 1.0                      # real heads look slightly smaller relative to the eyes than LDraw prints
+SP = {'officer': 7.25, 'woman': 7.25}       # true eye chord of the classic print (photo): 2*13.06*sin(3.67/13.06)
 
 tr = json.load(open('track23.json'))
 woman = {int(k): (np.array(v) if v else None) for k, v in tr['woman'].items()}

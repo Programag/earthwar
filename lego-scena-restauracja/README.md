@@ -51,22 +51,26 @@ Zasady stop-motion:
 - Każde zdjęcie ma własne drobne wahanie naświetlenia i balansu bieli.
 - Dochodzi aberracja chromatyczna obiektywu telefonu.
 
-## Twarze i fryzury z oryginału
+## Twarze, stroje i fryzury
 
-Nadruki twarzy odwzorowano z samego oryginału, z klatek, w których twarz jest frontalnie (podglądy w `zrodla/twarze_z_oryginalu/`):
-- mężczyzna: klatka 2,
-- kobieta uśmiechnięta: klatka 57, zmartwiona: klatka 75,
-- oficer: klatka 200.
+Nadruki twarzy zostały obrysowane ze zdjęć i nałożone na walec głowy jako wektorowe części LDraw (`czesci_wlasne/xhead_*.dat`).
+Podglądy obrysów są w `zrodla/twarze/`. Źródła:
+- **Mężczyzna** (kreski na policzkach i dołek): z klatek 0–3 oryginału.
+- **Oficer i kobieta, strona uśmiechnięta** (klasyczna twarz LEGO): z ostrego, frontalnego zdjęcia klasycznej głowy od użytkownika.
+  Zdjęcie dało też prawdziwą proporcję nadruku do głowy (oczy ±3,67 LDU od środka), według której przeliczono kamery.
+- **Kobieta, strona zmartwiona:** z wizualizacji produktu „Sad Head” (The Minifig Co., https://minifigco.com/products/sad-head).
+  Obrót głowy na zdjęciu (−33,6°) wyznaczono z położenia oczu, a białe odblaski przecinające nadruk wypełniono.
 
-Przebieg odwzorowania:
-1. Klatkę wyprostowano według linii oczu.
-2. Walec głowy rozwinięto na płaską teksturę.
-3. Czarny tusz obrysowano wielokątami i nałożono z powrotem na walec głowy (`xhead_*.dat`).
-4. Dla każdej twarzy uśredniono kilka klatek. Krawędź tuszu wyznaczono w połowie przejścia z czerni w żółty, więc kreski nie są pogrubione.
-5. Skalę nadruków kobiety i oficera dobrano tak, żeby przy tej samej kamerze rozstaw oczu był taki jak w oryginale (63 i 68 px).
-6. Lewą brew kobiety, uciętą w kadrze, odtworzono symetrycznie z prawej.
+**Stroje** to tekstury zdjęciowe odwzorowane z oryginału (`czesci_wlasne/tex/`): przód tułowia zrzutowany przez dopasowaną kamerę.
+- Mężczyzna: klatka 0.
+- Oficer: kołnierz z klatki 200, pierś z klatki 140.
 
-Fryzura kobiety to część 85974 (długie fale z lokiem na czole), jak w oryginale.
+Na teksturach poprawiono trzy rzeczy:
+- znak wodny autora oryginału wycięto i wypełniono otaczającą fakturą,
+- runy na patkach i symbole na odznakach usunięto, a puste miejsca wypełniono z najbliższego otoczenia, w tej samej fakturze,
+- bluzka kobiety jest w oryginale zasłonięta włosami, więc ma nadruk wektorowy.
+
+**Fryzura kobiety** to część 85974 (długie fale z lokiem na czole), jak w oryginale.
 
 ## Oświetlenie i „kinowy” wygląd
 
@@ -84,7 +88,7 @@ Oświetlenie i obróbkę porównano z oryginałem i odtworzono je w kilku krokac
 ## Stroje
 
 Stroje odwzorowano z powiększonych kadrów oryginału jako własne nadruki na zwykłym tułowiu 973.
-Pliki są w folderze `czesci_wlasne/`:
+Wektorowe wersje nadruków (zapasowe) są w `czesci_wlasne/`:
 - `xtorso_man.dat`:
   - czarna marynarka z szarą lamówką klap,
   - jasnoszara koszula,

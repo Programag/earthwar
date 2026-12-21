@@ -230,7 +230,7 @@ for L in job.get('lights', []):
     light_objs.append((ob, L, shots))
 
 # emissive backdrops (real light sources in Cycles)
-emis = []
+emis = []; emis_fade = []
 for E in job.get('emissive', []):
     if E.get('shape') == 'sphere':
         bpy.ops.mesh.primitive_uv_sphere_add(radius=E['size'][0] * U, location=to_b(E['pos']))
@@ -246,6 +246,33 @@ for E in job.get('emissive', []):
     m.node_tree.links.new(em.outputs['Emission'], N['Material Output'].inputs['Surface'])
     ob.data.materials.append(m)
     emis.append((ob, E.get('shots')))
+    if 'fade' in E: emis_fade.append((ob, E))
+
+
+_tex = {}
+def tex_overlay(name):
+    """photo-print overlay for torsos with a texture lifted from the reference (ldraw/tex/<part>.png)"""
+    key = name.lower()
+    if key in _tex: return _tex[key]
+    path = os.path.join(LIB, 'tex', key.replace('.dat', '.png'))
+    if not os.path.exists(path):
+        _tex[key] = None; return None
+    z = -10.06
+    corners = [(-19.5, 0, z), (19.5, 0, z), (19.5, 32, z), (-19.5, 32, z)]
+    me = bpy.data.meshes.new(key + '_tex')
+    me.from_pydata([tuple(CONV @ np.array(c) * U) for c in corners], [], [(0, 3, 2, 1)])
+    uv = me.uv_layers.new(name='UV')
+    for li, vi in enumerate(me.loops):
+        x, y, _ = corners[vi.vertex_index]
+        uv.data[li].uv = ((x + 19.5) / 39.0, 1.0 - y / 32.0)
+    m = bpy.data.materials.new(key + '_texmat'); m.use_nodes = True
+    N = m.node_tree.nodes; Lk = m.node_tree.links; b = N['Principled BSDF']
+    img = bpy.data.images.load(path); it = N.new('ShaderNodeTexImage'); it.image = img
+    Lk.new(it.outputs['Color'], b.inputs['Base Color']); Lk.new(it.outputs['Alpha'], b.inputs['Alpha'])
+    b.inputs['Roughness'].default_value = 0.3; b.inputs['IOR'].default_value = 1.54
+    me.materials.append(m)
+    _tex[key] = me
+    return me
 
 model_root = None
 def load_model(path):
@@ -263,6 +290,9 @@ def load_model(path):
         ob = bpy.data.objects.new(sub, me); model_root.objects.link(ob)
         Mb = CONV @ Ml @ CONV.T; Tb = CONV @ Tl * U
         ob.matrix_world = Matrix([[*Mb[0], Tb[0]], [*Mb[1], Tb[1]], [*Mb[2], Tb[2]], [0, 0, 0, 1]])
+        tm = tex_overlay(sub)
+        if tm is not None:
+            o2 = bpy.data.objects.new(sub + '_tex', tm); model_root.objects.link(o2); o2.matrix_world = ob.matrix_world
 
 frames = job['frames']
 todo = only if only is not None else list(range(len(frames)))
@@ -279,6 +309,9 @@ for idx in todo:
         else:
             ob.hide_render = not vis
     for ob, shots in emis: ob.hide_render = not ((not shots) or (shot in shots))
+    for ob, E in emis_fade:
+        a, b_, i0, i1 = E['fade']; k = min(1.0, max(0.0, (f.get('n', idx) - a) / float(b_ - a))); k = k * k * (3 - 2 * k)
+        ob.active_material.node_tree.nodes['Emission'].inputs['Strength'].default_value = (i0 + (i1 - i0) * k) * E.get('intensity', 1.0) * job.get('emisScale', 1.0)
     # camera
     pos = np.array(to_b(f['cam']['pos'])); tgt = np.array(to_b(f['cam']['target']))
     from mathutils import Vector

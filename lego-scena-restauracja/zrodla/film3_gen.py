@@ -92,7 +92,9 @@ F23 = {fr['n']: fr for fr in S23['frames']}
 E_O, E_W = np.array(S23['E_O']), np.array(S23['E_W'])
 O_TORSO = (0.0, -24.0, 25.0)                                        # standing(x, ground, z)
 W_TORSO = (float(E_W[0]), float(E_W[1] + 24 - 9.37 + 72), float(E_W[2] + 12.27))
-MAN_END = (92.3, -18.8, 8.2)
+_hand = np.array(S23['man_hand'])                                  # his visible (left) hand, measured
+_torso = _hand - (Ry(D(120)) @ np.array([23.69, 26.77, -9.9, 0.0]))[:3]
+MAN_END = (float(_torso[0]), float(_torso[1] + 72 + 10), float(_torso[2]))
 DINER = [dict(hair='3901.dat', hairC=BLACK, head='3626bp01.dat', torso='973p18.dat', torsoC=BLACK, legC=BLACK),
          dict(hair='21788.dat', hairC=BLACK, head='3626bp01.dat', torso='973pu3.dat', torsoC=DBG, legC=DBG),
          dict(hair='3901.dat', hairC=DBROWN, head='3626bp01.dat', torso='973p18.dat', torsoC=BLACK, legC=BLACK),
@@ -117,7 +119,8 @@ def lobby():
 
 def man_place(n):
     """The man walks in from the right (frames 54-66), measured from his head blob."""
-    keys = [(0, 157), (54, 157), (56, 110), (58, 103), (60, 99), (62, 87), (64, 81), (65, 82), (66, MAN_END[0])]
+    X0 = MAN_END[0]
+    keys = [(0, X0 + 64.7), (54, X0 + 64.7), (56, X0 + 17.7), (58, X0 + 10.7), (60, X0 + 6.7), (62, X0 - 5.3), (64, X0 - 11.3), (65, X0 - 10.3), (66, X0)]
     for (a, xa), (b, xb) in zip(keys, keys[1:]):
         if a <= n <= b:
             x = xa + (xb - xa) * (n - a) / max(1, b - a); break
@@ -142,7 +145,7 @@ def scaled_hair(lines_, k=1.12):
 def shot23(n):
     fr = F23[n]
     L = lobby()
-    L += minifig(standing(*O_TORSO, -20), OFFICER, dict(headRoll=fr['officer_roll'], headYaw=20, armR=2, armL=-14))
+    L += minifig(standing(*O_TORSO, -4), OFFICER, dict(headRoll=fr['officer_roll'], headYaw=4, armR=2, armL=-14))
     face = 0 if n < 66 else 180
     tilt = 0 if n < 145 else min(14.0, (n - 145) * 0.9)          # she lowers her head during the tilt-up
     L += scaled_hair(minifig(standing(*W_TORSO, 0), WOMAN, dict(face=face, faceYaw=fr['woman_yaw'], armR=4, armL=4)))
@@ -177,13 +180,13 @@ LIGHTS = [
 EMISSIVE = [
     dict(pos=[-575, -80, 340], size=[600, 560, 4], color='#fff3e2', intensity=2.8),      # shot-1 window
     # lobby: golden wall, bright tall lamps / windows, warm glow top left of shot 2
-    dict(pos=[40, -120, 330], size=[900, 600, 4], color='#b07a2c', intensity=0.85, shots=[3, 4]),
-    dict(pos=[40, -120, 330], size=[900, 600, 4], color='#2c160a', intensity=1.0, shots=[2]),
+    dict(pos=[40, -120, 330], size=[900, 600, 4], color='#b07a2c', intensity=0.85, shots=[2, 3, 4], fade=[100, 145, 0.0, 1.0]),
+    dict(pos=[40, -120, 329], size=[900, 600, 4], color='#2c160a', intensity=1.0, shots=[2, 3, 4], fade=[100, 145, 1.0, 0.0]),
     dict(pos=[-70, -190, 300], size=[170, 120, 4], color='#e8b46a', intensity=1.3, shots=[2]),
-    dict(pos=[183, -148, 300], size=[88, 183, 4], color='#fff0d6', intensity=2.2, shots=[3, 4]),
-    dict(pos=[330, -171, 300], size=[60, 110, 4], color='#ffe8c8', intensity=1.8, shots=[3, 4]),
+    dict(pos=[183, -148, 300], size=[88, 183, 4], color='#fff0d6', intensity=2.2, shots=[2, 3, 4], fade=[100, 145, 0.0, 1.0]),
+    dict(pos=[330, -171, 300], size=[60, 110, 4], color='#ffe8c8', intensity=1.8, shots=[2, 3, 4], fade=[100, 145, 0.0, 1.0]),
     dict(pos=[-60, -175, 260], size=[150, 110, 4], color='#ffd9a0', intensity=1.6),
-    dict(pos=[260, -60, 300], size=[40, 90, 4], color='#ffe0b0', intensity=1.3, shots=[3, 4]),
+    dict(pos=[260, -60, 300], size=[40, 90, 4], color='#ffe0b0', intensity=1.3, shots=[2, 3, 4], fade=[100, 145, 0.0, 1.0]),
 ]
 
 if __name__ == '__main__':
