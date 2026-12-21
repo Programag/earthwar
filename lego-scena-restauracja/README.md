@@ -33,6 +33,41 @@ zmierzone w oryginale.
 Ścieżka dźwiękowa pochodzi z przesłanego klipu. Prawa do niej mają jego autor i twórcy filmu,
 o tym trzeba pamiętać przy publikacji.
 
+## Fotorealizm (wygląd zdjęć stop-motion)
+
+Klatki renderuje fizycznie silnik Cycles (Blender 4.2), metodą śledzenia promieni (path tracing). Dzięki temu są:
+- światło odbite i miękkie cienie od dużych źródeł,
+- jasne okno i lampy w tle, które same oświetlają postacie,
+- prawdziwa głębia ostrości z przysłony.
+
+Materiał udaje plastik ABS:
+- lekkie prześwitywanie (najbardziej widać na żółtej skórze),
+- zaokrąglone krawędzie z wypraski, które łapią światło,
+- mikrorysy, odciski palców i zmienna szorstkość powierzchni.
+
+Zasady stop-motion:
+- Render jest szybki (ok. 5–6 s na klatkę, całość ok. 12 minut).
+- Renderowanych jest tylko 125 unikalnych „zdjęć”. Tam, gdzie oryginał powtarza zdjęcie (animacja na „dwójkach”), powtarza je też film, razem z tym samym szumem i ziarnem.
+- Każde zdjęcie ma własne drobne wahanie naświetlenia i balansu bieli.
+- Dochodzi aberracja chromatyczna obiektywu telefonu.
+
+## Twarze i fryzury z oryginału
+
+Nadruki twarzy odwzorowano z samego oryginału, z klatek, w których twarz jest frontalnie (podglądy w `zrodla/twarze_z_oryginalu/`):
+- mężczyzna: klatka 2,
+- kobieta uśmiechnięta: klatka 57, zmartwiona: klatka 75,
+- oficer: klatka 200.
+
+Przebieg odwzorowania:
+1. Klatkę wyprostowano według linii oczu.
+2. Walec głowy rozwinięto na płaską teksturę.
+3. Czarny tusz obrysowano wielokątami i nałożono z powrotem na walec głowy (`xhead_*.dat`).
+4. Dla każdej twarzy uśredniono kilka klatek. Krawędź tuszu wyznaczono w połowie przejścia z czerni w żółty, więc kreski nie są pogrubione.
+5. Skalę nadruków kobiety i oficera dobrano tak, żeby przy tej samej kamerze rozstaw oczu był taki jak w oryginale (63 i 68 px).
+6. Lewą brew kobiety, uciętą w kadrze, odtworzono symetrycznie z prawej.
+
+Fryzura kobiety to część 85974 (długie fale z lokiem na czole), jak w oryginale.
+
 ## Oświetlenie i „kinowy” wygląd
 
 Oświetlenie i obróbkę porównano z oryginałem i odtworzono je w kilku krokach:
@@ -87,9 +122,8 @@ Potem uruchom Studio ponownie.
 
 ## Czym się różni od oryginału
 
-- **Twarze** to standardowe elementy z biblioteki LDraw (której używa też Studio):
-  - mężczyzna ma klasyczną twarz bez kresek na policzkach,
-  - kobieta w ujęciu 4 ma otwarte, zmartwione oczy (w oryginale spuszcza wzrok).
+- **Twarze** są obrysowane z oryginału, więc kształty się zgadzają, ale to wektorowe uproszczenie zdjęcia, a nie skan nadruku.
+- **Fryzury mężczyzn** (3901) to najbliższe dostępne części, a nie identyczne.
 - **Stroje** to odtworzone nadruki (patrz wyżej), uproszczone względem oryginału i bez symboli nazistowskich.
 - W kilku krótkich klatkach przejściowych ujęcia 1 (opuszczone ręce: klatki 5–6, 18–20, 26–28)
   model LDraw nie sięga dokładnie tam, gdzie były ręce prawdziwej figurki. Różnica to do kilkunastu procent kadru.

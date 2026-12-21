@@ -70,16 +70,29 @@ def match_to_ref(img, ref, amount=0.85):
 
 
 frames = job['frames']
-todo = only if only is not None else range(len(frames))
+todo = only if only is not None else [k for k in range(len(frames)) if os.path.exists(os.path.join(rd, f'c_{k:04d}.png'))]
 for i in todo:
     fr = frames[i]; shot = fr.get('shot', 1)
     c = cv2.imread(os.path.join(rd, f'c_{i:04d}.png')); H, W = c.shape[:2]
-    d8 = cv2.imread(os.path.join(rd, f'd_{i:04d}.png')).astype(np.float64)
-    depth = ((d8[..., 2] * 65536 + d8[..., 1] * 256 + d8[..., 0]) / 16777215.0 * FAR).astype(np.float32)
+    dp = os.path.join(rd, f'd_{i:04d}.png')
+    if os.path.exists(dp):
+        d8 = cv2.imread(dp).astype(np.float64)
+        depth = ((d8[..., 2] * 65536 + d8[..., 1] * 256 + d8[..., 0]) / 16777215.0 * FAR).astype(np.float32)
+    else:
+        depth = None
     lin = srgb2lin(c.astype(np.float32) / 255.0).astype(np.float32)
-    lin = dof(lin, depth, fr['dof']['focus'], K_COC[shot] * W / 1440)
+    if not os.environ.get('NODOF'):
+        lin = dof(lin, depth, fr['dof']['focus'], K_COC[shot] * W / 1440)
+    # stop-motion: every photo has its own tiny exposure / white-balance wobble
+    rs = np.random.default_rng(1000 + i)
+    lin = lin * (1.0 + rs.normal(0, 0.012)) * np.array([1 + rs.normal(0, 0.006), 1.0, 1 + rs.normal(0, 0.006)], np.float32)
     lin = halation(lin, 0.55 if shot == 1 else 0.35)
     lin = cv2.GaussianBlur(lin, (0, 0), 0.6 * W / 1440)                     # lens softness
+    # lateral chromatic aberration of a phone lens: red slightly larger, blue slightly smaller towards the edges
+    ca = 0.0012
+    for ch, k in ((2, 1 + ca), (0, 1 - ca)):
+        Mx = cv2.getRotationMatrix2D((W / 2, H / 2), 0, k)
+        lin[..., ch] = cv2.warpAffine(np.ascontiguousarray(lin[..., ch]), Mx, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
     img = np.clip(lin2srgb(lin), 0, 1).astype(np.float32)
     ref = cv2.imread(REF % (fr['n'] + 1))
     ref = cv2.resize(ref, (W, H), interpolation=cv2.INTER_AREA).astype(np.float32) / 255.0

@@ -20,9 +20,9 @@ W, H = (int(sys.argv[1]), int(sys.argv[2])) if len(sys.argv) > 2 else (1440, 810
 ONLY = [int(x) for x in sys.argv[3].split(',')] if len(sys.argv) > 3 else None
 
 BLACK, WHITE, DBG, SANDG, BLY, RB, DRED, RED, GREEN, PGOLD, DBROWN, TAN = 0, 15, 72, 378, 226, 70, 320, 4, 2, 297, 308, 19
-MAN = dict(hair='3901.dat', hairC=BLACK, head='3626bp01.dat', torso='xtorso_man.dat', torsoC=BLACK, legC=BLACK)
-WOMAN = dict(hair='40251.dat', hairC='0x2F0D080', head='3626cp8s.dat', torso='xtorso_woman.dat', torsoC=SANDG, legC=SANDG)
-OFFICER = dict(hair='3901.dat', hairC=RB, head='3626bp01.dat', torso='xtorso_officer.dat', torsoC='0x24A4E54', legC='0x24A4E54')
+MAN = dict(hair='3901.dat', hairC=BLACK, head='xhead_man.dat', torso='xtorso_man.dat', torsoC=BLACK, legC=BLACK)
+WOMAN = dict(hair='85974.dat', hairC='0x2E0B85A', head='xhead_woman.dat', torso='xtorso_woman.dat', torsoC=SANDG, legC=SANDG)
+OFFICER = dict(hair='3901.dat', hairC=RB, head='xhead_officer.dat', torso='xtorso_officer.dat', torsoC='0x24A4E54', legC='0x24A4E54')
 
 
 def cam_dict(pos, cy, cp, fov):
@@ -197,7 +197,7 @@ if __name__ == '__main__':
         shot = 1 if n < 49 else (2 if n < 128 else (3 if n < 168 else 4))
         frames.append(dict(ldr=f'film3/ldr/{name}', cam=cam, dof=dof, n=n, shot=shot,
                            exposure=1.0 if shot == 1 else (0.85 if shot == 2 else 0.95)))
-    job = dict(w=W, h=H, exposure=1.0, envIntensity=0.3, roughness=0.22, depthFar=2000, background='#1b0e07', edges=False, lights=LIGHTS, emissive=EMISSIVE,
+    job = dict(w=W, h=H, exposure=1.0, ev=1.4, worldScale=0.6, spotScale=1.6, cocFrac=0.045, envIntensity=0.3, roughness=0.22, depthFar=2000, background='#1b0e07', edges=False, lights=LIGHTS, emissive=EMISSIVE,
                frames=frames)
     json.dump(job, open(os.path.join(OUT, 'job.json'), 'w'))
     print('frames', len(frames))
