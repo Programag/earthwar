@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cinematic post: depth-of-field from the depth pass, halation/bloom, and a per-frame grade matched to the
 corresponding frame of the reference clip.  usage: post.py <job.json> <render_dir> <out_dir> [frame_idx,...]"""
-import json, os, sys
+import json, math, os, sys
 import cv2, numpy as np
 
 job = json.load(open(sys.argv[1])); rd, od = sys.argv[2], sys.argv[3]
@@ -53,50 +53,66 @@ def halation(lin, strength):
     glow = 0.5 * g1 + 0.8 * g2 + 0.6 * g3
     return lin + strength * glow * np.array([0.55, 0.75, 1.0], np.float32)  # BGR order: warm (more red) glow
 
-def match_to_ref(img, ref, amount=0.85):
-    """float BGR [0,1] -> Lab; L: histogram matching, a/b: mean+std matching to the reference frame."""
+QS = np.array([2, 10, 25, 50, 75, 90, 98], float)
+def lab_stats(img):
     A = cv2.cvtColor(img.astype(np.float32), cv2.COLOR_BGR2LAB)
-    B = cv2.cvtColor(ref.astype(np.float32), cv2.COLOR_BGR2LAB)
-    qs = np.linspace(0, 100, 513)
-    s_q = np.percentile(A[..., 0], qs); r_q = np.percentile(B[..., 0], qs)
-    s_q = np.maximum.accumulate(s_q + np.linspace(0, 1e-3, len(qs)))
+    return np.concatenate([np.percentile(A[..., 0], QS), A[..., 1:].reshape(-1, 2).mean(0)])
+
+def apply_grade(img, src, dst, amount=0.7):
+    """gentle grade: a smooth monotonic L curve through a few percentiles + a/b mean shift (no stretching)."""
+    A = cv2.cvtColor(img.astype(np.float32), cv2.COLOR_BGR2LAB)
+    xs = np.concatenate([[0], src[:7], [100]]); ys = np.concatenate([[0], dst[:7], [100]])
+    xs = np.maximum.accumulate(xs + np.linspace(0, 1e-3, len(xs)))
+    ys = np.maximum.accumulate(ys)
+    # limit the slope so flat areas are not stretched into noise
+    for k in range(1, len(xs)):
+        dx = xs[k] - xs[k - 1]; ys[k] = ys[k - 1] + np.clip(ys[k] - ys[k - 1], 0.6 * dx, 1.5 * dx)
+    L = np.interp(A[..., 0], xs, ys)
     out = A.copy()
-    out[..., 0] = A[..., 0] * (1 - amount) + np.interp(A[..., 0], s_q, r_q) * amount
+    out[..., 0] = A[..., 0] * (1 - amount) + L * amount
     for c in (1, 2):
-        ms, ss = A[..., c].mean(), A[..., c].std() + 1e-3
-        mr, sr = B[..., c].mean(), B[..., c].std() + 1e-3
-        out[..., c] = A[..., c] * (1 - amount) + ((A[..., c] - ms) * (sr / ss) + mr) * amount
+        out[..., c] = A[..., c] + amount * 0.7 * (dst[6 + c] - src[6 + c])
     return np.clip(cv2.cvtColor(out, cv2.COLOR_LAB2BGR), 0, 1)
 
-
-frames = job['frames']
-todo = only if only is not None else [k for k in range(len(frames)) if os.path.exists(os.path.join(rd, f'c_{k:04d}.png'))]
-for i in todo:
+def pre(i):
+    """render after lens effects, before the grade (float BGR 0..1)"""
     fr = frames[i]; shot = fr.get('shot', 1)
     c = cv2.imread(os.path.join(rd, f'c_{i:04d}.png')); H, W = c.shape[:2]
-    dp = os.path.join(rd, f'd_{i:04d}.png')
-    if os.path.exists(dp):
-        d8 = cv2.imread(dp).astype(np.float64)
-        depth = ((d8[..., 2] * 65536 + d8[..., 1] * 256 + d8[..., 0]) / 16777215.0 * FAR).astype(np.float32)
-    else:
-        depth = None
     lin = srgb2lin(c.astype(np.float32) / 255.0).astype(np.float32)
-    if not os.environ.get('NODOF'):
-        lin = dof(lin, depth, fr['dof']['focus'], K_COC[shot] * W / 1440)
-    # stop-motion: every photo has its own tiny exposure / white-balance wobble
     rs = np.random.default_rng(1000 + i)
-    lin = lin * (1.0 + rs.normal(0, 0.012)) * np.array([1 + rs.normal(0, 0.006), 1.0, 1 + rs.normal(0, 0.006)], np.float32)
-    lin = halation(lin, 0.55 if shot == 1 else 0.35)
+    lin = lin * (1.0 + rs.normal(0, 0.005))
+    lin = halation(lin, 0.25 if shot == 1 else 0.30)
     lin = cv2.GaussianBlur(lin, (0, 0), 0.6 * W / 1440)                     # lens softness
-    # lateral chromatic aberration of a phone lens: red slightly larger, blue slightly smaller towards the edges
     ca = 0.0012
     for ch, k in ((2, 1 + ca), (0, 1 - ca)):
         Mx = cv2.getRotationMatrix2D((W / 2, H / 2), 0, k)
         lin[..., ch] = cv2.warpAffine(np.ascontiguousarray(lin[..., ch]), Mx, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
-    img = np.clip(lin2srgb(lin), 0, 1).astype(np.float32)
-    ref = cv2.imread(REF % (fr['n'] + 1))
-    ref = cv2.resize(ref, (W, H), interpolation=cv2.INTER_AREA).astype(np.float32) / 255.0
-    img = match_to_ref(img, ref)
+    return np.clip(lin2srgb(lin), 0, 1).astype(np.float32)
+
+
+frames = job['frames']
+todo = only if only is not None else [k for k in range(len(frames)) if os.path.exists(os.path.join(rd, f'c_{k:04d}.png'))]
+# grade targets: per-frame statistics of render and reference, smoothed in time within each take
+# (the reference has one cut, at frame 49), so the grade can never jump from one frame to the next
+allk = [k for k in range(len(frames)) if os.path.exists(os.path.join(rd, f'c_{k:04d}.png'))]
+ST = {}
+for k in allk:
+    small = cv2.resize(cv2.imread(os.path.join(rd, f'c_{k:04d}.png')), (240, 135), interpolation=cv2.INTER_AREA).astype(np.float32) / 255.0
+    ref = cv2.resize(cv2.imread(REF % (frames[k]['n'] + 1)), (240, 135), interpolation=cv2.INTER_AREA).astype(np.float32) / 255.0
+    ST[frames[k]['n']] = (lab_stats(small), lab_stats(ref))
+def smooth_stats(n, sigma=10.0):
+    seg = (0, 48) if n < 49 else (49, 999)
+    ws, a, b = 0.0, 0.0, 0.0
+    for m, (sa, sb) in ST.items():
+        if not (seg[0] <= m <= seg[1]): continue
+        w = math.exp(-0.5 * ((m - n) / sigma) ** 2); ws += w; a = a + w * sa; b = b + w * sb
+    return a / ws, b / ws
+
+for i in todo:
+    fr = frames[i]
+    img = pre(i); H, W = img.shape[:2]
+    src, dst = smooth_stats(fr['n'])
+    img = apply_grade(img, src, dst)
     img = (np.clip(img + np.random.uniform(-0.5, 0.5, img.shape) / 255.0, 0, 1) * 255).astype(np.uint8)  # dither
     cv2.imwrite(os.path.join(od, f'f_{i:04d}.jpg'), img, [cv2.IMWRITE_JPEG_QUALITY, 95])
     print('post', i, flush=True)

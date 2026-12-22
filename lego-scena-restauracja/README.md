@@ -33,20 +33,40 @@ zmierzone w oryginale.
 Ścieżka dźwiękowa pochodzi z przesłanego klipu. Prawa do niej mają jego autor i twórcy filmu,
 o tym trzeba pamiętać przy publikacji.
 
+## Dopasowanie do obrysu oryginału (każda klatka)
+
+Pozycje postaci są dopasowane do **obrysów wyciętych z oryginału**, klatka po klatce:
+
+1. Z każdej klatki oryginału model segmentacji (Segment Anything) wycina obrys **całej sylwetki** każdej postaci,
+   osobno głowę z włosami i osobno każdą dłoń (`zrodla/outlines.py`, `zrodla/align2.py`).
+2. Ten sam obrys jest liczony dla mojej sceny (`zrodla/scenelab.py`).
+3. Dla każdej klatki i postaci szukane jest przesunięcie i skala, przy których obrysy się pokrywają
+   (korelacja FFT), a wynik zamieniany jest na przesunięcie postaci w 3D (`zrodla/pomiary/align.json`).
+4. W ujęciu 1 kąty obu ramion i nadgarstków są dobrane tak, żeby dłonie leżały na obrysach dłoni z oryginału,
+   a ramiona w obrysie sylwetki (`zrodla/armfit.py`, `zrodla/pomiary/armfit.json`).
+5. Ostrość podąża za przesuniętą postacią.
+
+**Kontrola:** `porownanie_obrys.mp4` i `porownanie_obrys_klatki.jpg` pokazują mój film z nałożonym
+obrysem oryginału (zielony) i obrysem moich postaci (czerwony). Średnie pokrycie sylwetek (IoU, 1,0 = idealnie):
+mężczyzna 0,76, kobieta 0,81, oficer 0,53. Same głowy z włosami: 0,84–0,95.
+
+**Kobieta:** obrót zmierzono w oryginale (jak daleko twarz jest odwrócona i ile twarzy zasłaniają włosy).
+Do klatki ~94 cała postać stoi odwrócona o ok. 20° w stronę mężczyzny. Potem głowa obraca się w peruce
+tylko o ok. 15°, a od klatki ~110 cała postać obraca się w stronę oficera.
+
 ## Ruch kamery i postaci (ujęcia 2–4)
 
 **Kamera:**
 - Do klatki 95 stoi nieruchomo, jak w oryginale. W klatce 66, przy podmianie głowy kobiety, raz lekko się przesuwa: w oryginale cały kadr zjeżdża wtedy o ~13 px.
 - Potem płynnie jedzie w górę i w lewo po gładkiej krzywej (spline), w rytmie stop-motion oryginału.
 
-**Kobieta:** od klatki 66 ma tułów obrócony o ok. 7° w stronę wchodzącego mężczyzny (zmierzone z linii ramion). Twarz obraca się wewnątrz peruki.
 
 **Tło:**
 - za kobietą są dwie bordowo-brązowe kotary z fałdami (`czesci_wlasne/xcurtain.dat`),
 - za jej lewym ramieniem stoi rozmyta postać,
-- u góry po lewej świecą ciepłe lampy,
-- złota ściana z lampami rozjaśnia się płynnie w czasie jazdy kamery,
-- stolik z gośćmi po lewej pojawia się dopiero od klatki ~120, kiedy kamera go odkrywa.
+- u góry po lewej jest miękka, stała ciepła poświata (bez lamp, które się włączają i gasną),
+- jedna tylna ściana płynnie przechodzi z ciemnego brązu w złoto w czasie jazdy kamery,
+- kotary przesuwają się tak, jak w oryginale (prawdziwa kamera także się obracała), więc odsłaniają złote tło.
 
 ## Fotorealizm (wygląd zdjęć stop-motion)
 
@@ -137,15 +157,17 @@ Potem uruchom Studio ponownie.
 - `ujecie1_powitanie.ldr`, `ujecie2_kobieta.ldr`, `ujecie4_oficer.ldr`: przykładowe klatki z każdego ujęcia.
 - `zrodla/`: generator scen i świateł (`film3_gen.py`, `ldlib.py`), renderer z mapą głębi (`film2.html`, `shoot3.js`),
   postprodukcja: bokeh, halacja i gradacja (`post.py`), montaż z napisami (`compose.py`).
-- `zrodla/pomiary/`: skrypty pomiarowe i ich wyniki: tor kamery, pozy rąk, śledzenie oczu.
+- `zrodla/pomiary/`: skrypty pomiarowe i ich wyniki: tor kamery, pozy rąk, śledzenie oczu, dopasowanie do obrysów.
+- `porownanie_obrys.mp4`, `porownanie_obrys_klatki.jpg`: mój film z nałożonym obrysem oryginału.
 
 ## Czym się różni od oryginału
 
 - **Twarze** są obrysowane z oryginału, więc kształty się zgadzają, ale to wektorowe uproszczenie zdjęcia, a nie skan nadruku.
 - **Fryzury mężczyzn** (3901) to najbliższe dostępne części, a nie identyczne.
 - **Stroje** to odtworzone nadruki (patrz wyżej), uproszczone względem oryginału i bez symboli nazistowskich.
-- W kilku krótkich klatkach przejściowych ujęcia 1 (opuszczone ręce: klatki 5–6, 18–20, 26–28)
-  model LDraw nie sięga dokładnie tam, gdzie były ręce prawdziwej figurki. Różnica to do kilkunastu procent kadru.
+- **Obrysy nie pokrywają się wszędzie idealnie.** Najsłabiej: oficer na lewej krawędzi kadru w ujęciu 2
+  (widać go tylko częściowo), mężczyzna w czerni przy prawej krawędzi przy wejściu i na końcu jazdy kamery,
+  tułów oficera w zbliżeniu oraz górna część fryzury kobiety (inna część niż w oryginale).
 - **Tło** jest odtworzone z grubsza (okno, „schodkowa” zasłona, kwiaty, złota ściana, lampy, goście),
   bo w oryginale jest mocno rozmyte.
 - Brak znaku wodnego autora oryginału.

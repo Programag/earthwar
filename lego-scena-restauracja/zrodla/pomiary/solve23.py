@@ -17,20 +17,25 @@ for n in range(min(ks), max(ks) + 1):
         woman[n] = woman[a] + (woman[b] - woman[a]) * (n - a) / (b - a)
 
 
-# woman's head turn (world yaw, + = face turns towards screen-left / the officer), measured from eyes vs neck
-YAW_KEYS = [(0, 2.0), (87, 2.0), (90, 9.0), (95, 17.0), (99, 23.0), (104, 27.0), (110, 33.0), (116, 36.0),
-            (124, 38.0), (140, 39.0), (247, 39.0)]
-def yaw_curve(n):
-    for (a, ya), (b, yb) in zip(YAW_KEYS, YAW_KEYS[1:]):
+# woman's turn, fitted to the reference (render/fitturn.py): how far her face is turned in the frame and how much
+# of her face the hair covers. body = whole figure (torso, hair, head), frel = the head turning inside the hair.
+# ldlib/LDraw yaw: + turns her towards screen-left (the officer), - towards screen-right (the man).
+BODY_KEYS = [(0, -20.0), (94, -20.0), (100, -16.0), (108, -12.0), (112, -4.0), (124, -4.0), (128, 12.0),
+             (150, 40.0), (247, 40.0)]
+FREL_KEYS = [(0, -4.0), (88, -4.0), (90, -2.0), (92, 0.0), (94, 2.0), (98, 12.0), (134, 12.0), (150, 16.0), (247, 16.0)]
+def curve(keys, n):
+    for (a, ya), (b, yb) in zip(keys, keys[1:]):
         if a <= n <= b:
             u = (n - a) / (b - a); u = u * u * (3 - 2 * u)
             return ya + (yb - ya) * u
-    return YAW_KEYS[-1][1]
-W_YAW = {}
+    return keys[-1][1]
+W_BODY, W_FREL, W_YAW = {}, {}, {}
 for n in range(49, 248):
     held = n > 49 and woman.get(n) is not None and woman.get(n - 1) is not None and \
         np.abs(np.asarray(woman[n]) - np.asarray(woman[n - 1])).max() < 0.4
-    W_YAW[n] = W_YAW[n - 1] if held else yaw_curve(n)
+    W_BODY[n] = W_BODY[n - 1] if held else curve(BODY_KEYS, n)
+    W_FREL[n] = W_FREL[n - 1] if held else curve(FREL_KEYS, n)
+    W_YAW[n] = W_BODY[n] + W_FREL[n]
 
 def Ry(a):
     c, s_ = math.cos(math.radians(a)), math.sin(math.radians(a))
@@ -93,6 +98,7 @@ for k, win in (('woman_roll', 15), ('officer_roll', 15)):
         frames[n][k] = float(sm[i] * 0.6)
 for n in range(49, 248):
     frames[n]['woman_yaw'] = float(W_YAW[n])
+    frames[n]['woman_body'] = float(W_BODY[n]); frames[n]['woman_frel'] = float(W_FREL[n])
 # camera path: in the reference the camera stands still until ~frame 95 (only the actors move), then it
 # cranes up-left. Static part = median, moving part = smoothing spline anchored to the static position.
 from scipy.interpolate import UnivariateSpline

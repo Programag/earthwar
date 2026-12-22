@@ -21,7 +21,7 @@ ONLY = [int(x) for x in sys.argv[3].split(',')] if len(sys.argv) > 3 else None
 
 BLACK, WHITE, DBG, SANDG, BLY, RB, DRED, RED, GREEN, PGOLD, DBROWN, TAN = 0, 15, 72, 378, 226, 70, 320, 4, 2, 297, 308, 19
 MAN = dict(hair='3901.dat', hairC=BLACK, head='xhead_man.dat', torso='xtorso_man.dat', torsoC=BLACK, legC=BLACK)
-WOMAN = dict(hair='85974.dat', hairC='0x2E0B85A', head='xhead_woman.dat', torso='xtorso_woman.dat', torsoC=SANDG, legC=SANDG)
+WOMAN = dict(hair='85974.dat', hairC='0x2F8E48A', head='xhead_woman.dat', torso='xtorso_woman.dat', torsoC=SANDG, legC=SANDG)
 OFFICER = dict(hair='3901.dat', hairC=RB, head='xhead_officer.dat', torso='xtorso_officer.dat', torsoC='0x24A4E54', legC='0x24A4E54')
 
 
@@ -30,6 +30,23 @@ def cam_dict(pos, cy, cp, fov):
     tgt = np.asarray(pos) + Rc @ np.array([0, 0, 100.0])
     return dict(pos=[float(v) for v in pos], target=[float(v) for v in tgt], fov=fov)
 
+
+
+# per-frame position corrections that make each figure's outline lie on the reference outline (render/align.py)
+ALIGN = json.load(open(os.path.join(OUT, 'align.json'))) if os.path.exists(os.path.join(OUT, 'align.json')) else {}
+ARMFIT = json.load(open(os.path.join(OUT, 'armfit.json'))) if os.path.exists(os.path.join(OUT, 'armfit.json')) else {}
+HOLD_REP = json.load(open(os.path.join(OUT, 'holds.json')))['rep']
+def tagged(name, n, lines_):
+    d = ALIGN.get(str(HOLD_REP[n]), {}).get(name)
+    out = ['0 CHAR ' + name]
+    for l in lines_:
+        t = l.split()
+        if d and t and t[0] == '1':
+            t[2:5] = ['%.3f' % (float(t[2 + k]) + d[k]) for k in range(3)]
+            l = ' '.join(t)
+        out.append(l)
+    out.append('0 CHAR end')
+    return out
 
 # ------------------------------------------------------------------ shot 1
 S1 = json.load(open(os.path.join(MATCH, 'shot1_solution.json')))
@@ -73,15 +90,27 @@ def backdrop1():
     return L
 
 
+# frames where the arm fit failed (hands hidden or ambiguous): poses read from the reference by eye
+ARM_FIX = {5: (62, -10, 62, -32), 6: (62, -10, 62, -32), 18: (90, 5, 90, 5), 19: (60, 10, 60, 10), 20: (110, 15, 110, 15),
+           21: (140, 18, 140, 18), 22: (145, 18, 145, 20), 23: (145, 18, 145, 20), 24: (145, 18, 145, 20),
+           25: (135, 15, 130, 15), 26: (100, 10, 95, 10), 27: (85, 0, 80, 5), 28: (78, -15, 75, 5)}
 def shot1(n):
-    fr = S1['frames'][n]
-    pose = dict(armR=fr['armR'], armL=fr['armL'], splayR=fr['splayR'], splayL=fr['splayL'],
+    fr = dict(S1['frames'][n])
+    if n in ARM_FIX: fr['armR'], fr['splayR'], fr['armL'], fr['splayL'] = ARM_FIX[n]
+    # arms fitted to the reference outlines (render/armfit.py); held frames use their photo's fit
+    af = ARMFIT.get(str(HOLD_REP[n]))
+    hands = {}
+    if af:
+        for side, v in af.items():
+            fr['arm' + side], fr['splay' + side], hands['hand' + side] = v[0], v[1], v[2]
+    pose = dict(hands, armR=fr['armR'], armL=fr['armL'], splayR=fr['splayR'], splayL=fr['splayL'],
                 headYaw=fr['yaw'], headRoll=fr['roll'])
-    L = backdrop1() + minifig(standing(S1X, 0, 0, fr['byaw']), MAN, pose)
+    L = backdrop1() + tagged('man', n, minifig(standing(S1X, 0, 0, fr['byaw']), MAN, pose))
     cam = np.array(fr['cam']) + np.array([S1X, 0, 0])
     p = S1['params']
     c = cam_dict(cam, 0, p['pitch'], p['fov'])
-    focus = float(np.linalg.norm(np.array([S1X, -84, -11]) - cam))
+    _d = np.array(ALIGN.get(str(HOLD_REP[n]), {}).get('man', [0, 0, 0]))
+    focus = float(np.linalg.norm(np.array([S1X, -84, -11]) + _d - cam))      # focus follows the aligned figure
     return L, c, dict(focus=focus, aperture=0.0016, maxblur=0.035)
 
 
@@ -94,7 +123,11 @@ O_TORSO = (0.0, -24.0, 25.0)                                        # standing(x
 W_TORSO = (float(E_W[0]), float(E_W[1] + 24 - 9.37 + 72), float(E_W[2] + 12.27))
 _hand = np.array(S23['man_hand'])                                  # his visible (left) hand, measured
 _torso = _hand - (Ry(D(120)) @ np.array([23.69, 26.77, -9.9, 0.0]))[:3]
-MAN_END = (float(_torso[0]), float(_torso[1] + 72), float(_torso[2]))
+MAN_FAR = (float(_torso[0]), float(_torso[1] + 72), float(_torso[2]))      # where he walks in (head in frame)
+# In the reference he stands much closer to the lens than the woman: his black jacket fills the right edge
+# and only his chin is in frame. Torso top at image (1000, 100) at 34 LDU from the camera (frame 80).
+_c80 = np.array(F23[80]['cam']); _fy = (530 / 2) / math.tan(math.radians(S23["fov"]) / 2); _d = 34.0
+MAN_END = (float(_c80[0] + (1000 - 472) * _d / _fy), float(_c80[1] + (100 - 265) * _d / _fy + 72), float(_c80[2] + _d))
 DINER = [dict(hair='3901.dat', hairC=BLACK, head='3626bp01.dat', torso='973p18.dat', torsoC=BLACK, legC=BLACK),
          dict(hair='21788.dat', hairC=BLACK, head='3626bp01.dat', torso='973pu3.dat', torsoC=DBG, legC=DBG),
          dict(hair='3901.dat', hairC=DBROWN, head='3626bp01.dat', torso='973p18.dat', torsoC=BLACK, legC=BLACK),
@@ -105,34 +138,48 @@ def lobby(n=999):
     L = []
     # dark wooden panels / curtain folds behind the woman (right half in shot 2)
     # two curtains behind the woman's right side (measured: x 53..107 at z 150 and x 160..300 at z 220)
-    L.append(line('0x2783222', T(80, -250, 150) @ M([0, 0, 0, 0.9, 0, 0, 0, 1, 0, 0, 0, 1]), 'xcurtain.dat'))
-    L.append(line('0x25A2418', T(230, -250, 220) @ M([0, 0, 0, 2.4, 0, 0, 0, 1, 0, 0, 0, 1]), 'xcurtain.dat'))
+    # the real camera also panned left, so the background slides right faster than a translating camera shows:
+    # place the curtains where the reference shows them (image x of their centre, 944 px frame)
+    def pan_u(u0):
+        a = min(1.0, max(0.0, (n - 95) / 45.0)); a = a * a * (3 - 2 * a)
+        return u0 + 430 * a
+    def at_u(u, Z):
+        c = np.array(F23[min(max(n, 49), 247)]['cam']); fy = (530 / 2) / math.tan(math.radians(S23['fov']) / 2)
+        return float(c[0] + (u - 472) * (Z - c[2]) / fy)
+    if n >= 49:
+        L.append(line('0x2783222', T(at_u(pan_u(575), 150), -250, 150) @ M([0, 0, 0, 0.9, 0, 0, 0, 1, 0, 0, 0, 1]), 'xcurtain.dat'))
+        L.append(line('0x25A2418', T(at_u(pan_u(860), 220), -250, 220) @ M([0, 0, 0, 2.4, 0, 0, 0, 1, 0, 0, 0, 1]), 'xcurtain.dat'))
     # a guest standing behind the woman's left shoulder (out of focus in the reference)
-    L += minifig(standing(18, 20, 110, 15), dict(hair='3901.dat', hairC=BLACK, head='3626bp01.dat', torso='973p18.dat',
-                                                torsoC=DBG, legC=DBG), {'armR': -4, 'armL': -4})
+    L += [l for l in minifig(standing(18, 20, 110, 15), dict(hair='3901.dat', hairC=BLACK, head='3626bp01.dat', torso='973p18.dat',
+                                                torsoC=DBG, legC=DBG), {'armR': -4, 'armL': -4}) if not l.endswith('3820.dat')]
     # dark pillar at the left edge of the officer close-up (close to the camera, blurred)
     for k in range(-12, 3):
         L.append(line(DBROWN, T(-62, 24 * k, 70), '3062b.dat'))
         L.append(line(DBROWN, T(-62, 24 * k, 90), '3062b.dat'))
     # guests in the background (seated -> heads low)
     for (x, g, z, yaw), fig in zip([(-35, 45, 160, 20), (60, 40, 230, -30), (-130, 45, 200, 40), (215, 40, 250, -20)], DINER):
-        if x < 0 and n < 120: continue          # the table on the left only comes into view during the crane-up
-        L += minifig(standing(x, g, z, yaw), fig, {'armR': -6, 'armL': -6})
+        L += [l for l in minifig(standing(x, g, z, yaw), fig, {'armR': -6, 'armL': -6}) if not l.endswith('3820.dat')]
     return L
 
 
 def man_place(n):
-    """The man walks in from the right (frames 54-66), measured from his head blob."""
-    X0 = MAN_END[0]
-    keys = [(0, X0 + 64.7), (54, X0 + 64.7), (56, X0 + 17.7), (58, X0 + 10.7), (60, X0 + 6.7), (62, X0 - 5.3), (64, X0 - 11.3), (65, X0 - 10.3), (66, X0)]
-    for (a, xa), (b, xb) in zip(keys, keys[1:]):
-        if a <= n <= b:
-            x = xa + (xb - xa) * (n - a) / max(1, b - a); break
+    """The man walks in from the right (frames 54-66), measured from his head blob, further back (head in frame),
+    then steps up close to the lens (frame 66 on: only his chin is in frame)."""
+    E = {int(k): v[0] for k, v in S23['man_entrance'].items()}        # his head, measured (at the woman's depth)
+    off = {55: 12, 57: 12, 59: 12, 61: 10, 63: 6, 65: 4}
+    keys = [(0, E[55] + 70), (54, E[55] + 70)] + [(k, E[k] + off[k]) for k in (55, 57, 59, 61, 63)]
+    if n >= 65:
+        return MAN_END, dict(armL=-4, armR=-4, headYaw=-10)
+    if n >= 63:
+        k = (n - 63) / 2.0
+        p = tuple(a + (b - a) * k for a, b in zip((E[63] + off[63], MAN_FAR[1], MAN_FAR[2]), MAN_END))
     else:
-        x = MAN_END[0]
-    walking = n < 66
-    sw = 28 * math.sin(n * 1.1) if walking else 0
-    return x, dict(armL=6 + sw, armR=-12 - sw, legL=-sw * 0.7, legR=sw * 0.7, headYaw=-10)
+        for (a, xa), (b, xb) in zip(keys, keys[1:]):
+            if a <= n <= b:
+                x = xa + (xb - xa) * (n - a) / max(1, b - a); break
+        p = (x, MAN_FAR[1], MAN_FAR[2])
+    sw = 7 * math.sin(n * 0.8)          # a calm walk: no big arm swings
+    return p, dict(armL=-4 + 0.4 * sw, armR=-4 - 0.4 * sw, legL=-sw * 0.7, legR=sw * 0.7, headYaw=-10)
 
 
 def scaled_hair(lines_, k=1.12):
@@ -149,19 +196,21 @@ def scaled_hair(lines_, k=1.12):
 def shot23(n):
     fr = F23[n]
     L = lobby(n)
-    oa = -40 if n < 150 else -14       # in the woman's close-up only the edge of his tunic is visible, no hands
+    oa = -14
     off = minifig(standing(*O_TORSO, -4), OFFICER, dict(headRoll=fr['officer_roll'], headYaw=4, armR=oa, armL=oa))
-    if n < 150: off = [l for l in off if not l.endswith('3820.dat')]   # his hands are never seen in the close-up
-    L += off
+    off = [l for l in off if not l.endswith('3820.dat')]   # his hands are never seen in the clip
+    L += tagged('officer', n, off)
     face = 0 if n < 66 else 180
     tilt = 0 if n < 145 else min(14.0, (n - 145) * 0.9)          # she lowers her head during the tilt-up
-    body = -7.0 if n >= 66 else 0.0
-    L += scaled_hair(minifig(standing(*W_TORSO, body), WOMAN, dict(face=face, faceYaw=fr['woman_yaw'] - body, armR=-8, armL=-8)))
-    mx, mp = man_place(n)
-    L += minifig(standing(mx, MAN_END[1], MAN_END[2], 120), MAN, mp)
+    # measured turn: body = whole figure, frel = head turning inside the hair (render/fitturn.py)
+    L += tagged('woman', n, scaled_hair(minifig(standing(*W_TORSO, fr['woman_body']), WOMAN, dict(face=face, faceYaw=fr['woman_frel'], armR=-8, armL=-8))))
+    mpos, mp = man_place(n)
+    L += tagged('man', n, minifig(standing(mpos[0], mpos[1], mpos[2], 120), dict(MAN, torso='973.dat'), mp))   # seen from the side: plain black jacket
     cam = np.array(fr['cam'])
     c = cam_dict(cam, 0, 0, S23['fov'])
-    tgt = E_O if n >= 150 else (E_W if n < 135 else E_W + (E_O - E_W) * (n - 135) / 15)
+    _a = ALIGN.get(str(HOLD_REP[n]), {})
+    eo = E_O + np.array(_a.get('officer', [0, 0, 0])); ew = E_W + np.array(_a.get('woman', [0, 0, 0]))
+    tgt = eo if n >= 150 else (ew if n < 135 else ew + (eo - ew) * (n - 135) / 15)
     focus = float(tgt[2] - cam[2])
     return L, c, dict(focus=focus, aperture=0.0022, maxblur=0.05)
 
@@ -186,15 +235,16 @@ LIGHTS = [
     dict(type='point', color='#ffb870', intensity=30000, pos=[60, -200, 260], decay=2, shots=[2, 3, 4]),
 ]
 EMISSIVE = [
-    dict(pos=[-575, -80, 340], size=[600, 560, 4], color='#fff3e2', intensity=2.8),      # shot-1 window
+    dict(pos=[-575, -80, 340], size=[600, 560, 4], color='#fff3e2', intensity=2.0),      # shot-1 window
     # lobby: golden wall, bright tall lamps / windows, warm glow top left of shot 2
-    dict(pos=[40, -120, 330], size=[900, 600, 4], color='#b07a2c', intensity=0.85, shots=[2, 3, 4], fade=[100, 145, 0.0, 1.0]),
-    dict(pos=[40, -120, 329], size=[900, 600, 4], color='#2c160a', intensity=1.0, shots=[2, 3, 4], fade=[100, 145, 1.0, 0.0]),
-    dict(pos=[-135, -205, 300], size=[24], shape='sphere', color='#ffd49a', intensity=2.2, shots=[2]),
-    dict(pos=[-60, -235, 330], size=[17], shape='sphere', color='#ffe2b8', intensity=1.8, shots=[2]),
-    dict(pos=[183, -148, 300], size=[88, 183, 4], color='#fff0d6', intensity=2.2, shots=[2, 3, 4], fade=[100, 145, 0.0, 1.0]),
-    dict(pos=[330, -171, 300], size=[60, 110, 4], color='#ffe8c8', intensity=1.8, shots=[2, 3, 4], fade=[100, 145, 0.0, 1.0]),
-    dict(pos=[260, -60, 300], size=[40, 90, 4], color='#ffe0b0', intensity=1.3, shots=[2, 3, 4], fade=[100, 145, 0.0, 1.0]),
+    # one back wall that warms from dark brown to gold as the camera reveals the lit room (no surfaces swap)
+    dict(pos=[40, -120, 330], size=[1200, 800, 4], color='#2c160a', intensity=1.0, shots=[2, 3, 4],
+         fade=[100, 145, 1.0, 0.85], fadeColor=[100, 145, '#2c160a', '#b07a2c']),
+    # soft warm glow top-left (blurred lit wall in the reference) - constant, so nothing pops on or off
+    dict(pos=[-230, -250, 330], size=[420, 300, 4], color='#b8823a', intensity=0.75, shots=[2, 3, 4]),
+    dict(pos=[183, -148, 300], size=[88, 183, 4], color='#ffd9a0', intensity=1.1, shots=[2, 3, 4], fade=[120, 160, 0.0, 1.0]),
+    dict(pos=[330, -171, 300], size=[60, 110, 4], color='#ffd49a', intensity=0.9, shots=[2, 3, 4], fade=[120, 160, 0.0, 1.0]),
+    dict(pos=[260, -60, 300], size=[40, 90, 4], color='#ffcf90', intensity=0.7, shots=[2, 3, 4], fade=[120, 160, 0.0, 1.0]),
 ]
 
 if __name__ == '__main__':
@@ -207,7 +257,7 @@ if __name__ == '__main__':
             f.write('\n'.join([f'0 Klatka {n} (odpowiada klatce {n} oryginalu)', f'0 Name: {name}', ''] + L) + '\n')
         shot = 1 if n < 49 else (2 if n < 128 else (3 if n < 168 else 4))
         frames.append(dict(ldr=f'film3/ldr/{name}', cam=cam, dof=dof, n=n, shot=shot,
-                           exposure=1.0 if shot == 1 else (0.85 if shot == 2 else 0.95)))
+                           exposure=1.0 if shot == 1 else 0.85 + 0.10 * min(1.0, max(0.0, (n - 100) / 45.0))))
     job = dict(w=W, h=H, exposure=1.0, ev=1.4, worldScale=0.6, spotScale=1.6, cocFrac=0.045, envIntensity=0.3, roughness=0.22, depthFar=2000, background='#1b0e07', edges=False, lights=LIGHTS, emissive=EMISSIVE,
                frames=frames)
     json.dump(job, open(os.path.join(OUT, 'job.json'), 'w'))

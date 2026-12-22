@@ -246,7 +246,7 @@ for E in job.get('emissive', []):
     m.node_tree.links.new(em.outputs['Emission'], N['Material Output'].inputs['Surface'])
     ob.data.materials.append(m)
     emis.append((ob, E.get('shots')))
-    if 'fade' in E: emis_fade.append((ob, E))
+    if 'fade' in E or 'fadeColor' in E: emis_fade.append((ob, E))
 
 
 _tex = {}
@@ -310,8 +310,14 @@ for idx in todo:
             ob.hide_render = not vis
     for ob, shots in emis: ob.hide_render = not ((not shots) or (shot in shots))
     for ob, E in emis_fade:
-        a, b_, i0, i1 = E['fade']; k = min(1.0, max(0.0, (f.get('n', idx) - a) / float(b_ - a))); k = k * k * (3 - 2 * k)
-        ob.active_material.node_tree.nodes['Emission'].inputs['Strength'].default_value = (i0 + (i1 - i0) * k) * E.get('intensity', 1.0) * job.get('emisScale', 1.0)
+        nd = ob.active_material.node_tree.nodes['Emission']
+        if 'fade' in E:
+            a, b_, i0, i1 = E['fade']; k = min(1.0, max(0.0, (f.get('n', idx) - a) / float(b_ - a))); k = k * k * (3 - 2 * k)
+            nd.inputs['Strength'].default_value = (i0 + (i1 - i0) * k) * E.get('intensity', 1.0) * job.get('emisScale', 1.0)
+        if 'fadeColor' in E:
+            a, b_, c0, c1 = E['fadeColor']; k = min(1.0, max(0.0, (f.get('n', idx) - a) / float(b_ - a))); k = k * k * (3 - 2 * k)
+            ca, cb = np.array(hexrgb(c0)), np.array(hexrgb(c1))
+            nd.inputs['Color'].default_value = (*(ca + (cb - ca) * k), 1)
     # camera
     pos = np.array(to_b(f['cam']['pos'])); tgt = np.array(to_b(f['cam']['target']))
     from mathutils import Vector
