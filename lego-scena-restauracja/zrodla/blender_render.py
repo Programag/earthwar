@@ -113,6 +113,8 @@ def plastic(code):
     ramp = N.new('ShaderNodeMapRange')
     ramp.inputs['From Min'].default_value = 0.35; ramp.inputs['From Max'].default_value = 0.7
     ramp.inputs['To Min'].default_value = 0.12; ramp.inputs['To Max'].default_value = 0.34
+    if code == '0':   # black jacket / hair: satin, so close-up rim lights do not flash white
+        ramp.inputs['To Min'].default_value = 0.38; ramp.inputs['To Max'].default_value = 0.58
     Lk.new(noise.outputs['Fac'], ramp.inputs['Value']); Lk.new(ramp.outputs['Result'], b.inputs['Roughness'])
     # slightly rounded moulded edges + micro surface relief
     bevel = N.new('ShaderNodeBevel'); bevel.inputs['Radius'].default_value = 0.22 * U; bevel.samples = 6
@@ -329,7 +331,7 @@ for idx in todo:
     focus = f['dof']['focus'] * U
     cam_data.dof.focus_distance = focus
     # aperture: background blur diameter ~ coc_frac of the frame width (iPhone macro look)
-    coc_frac = job.get('cocFrac', 0.04)
+    coc_frac = f['dof'].get('coc', job.get('cocFrac', 0.04))
     A = coc_frac * focus * cam_data.sensor_width / cam_data.lens    # aperture diameter (same units as focus, metres*mm/mm)
     cam_data.dof.aperture_fstop = max(0.5, (cam_data.lens / 1000.0) / max(A, 1e-6))
     scene.view_settings.exposure = math.log2(f.get('exposure', 1.0)) + job.get('ev', 0.0)

@@ -37,7 +37,7 @@ ALIGN = json.load(open(os.path.join(OUT, 'align.json'))) if os.path.exists(os.pa
 ARMFIT = json.load(open(os.path.join(OUT, 'armfit.json'))) if os.path.exists(os.path.join(OUT, 'armfit.json')) else {}
 HOLD_REP = json.load(open(os.path.join(OUT, 'holds.json')))['rep']
 def tagged(name, n, lines_):
-    d = ALIGN.get(str(HOLD_REP[n]), {}).get(name)
+    d = ALIGN.get(str(n), {}).get(name)
     out = ['0 CHAR ' + name]
     for l in lines_:
         t = l.split()
@@ -109,9 +109,9 @@ def shot1(n):
     cam = np.array(fr['cam']) + np.array([S1X, 0, 0])
     p = S1['params']
     c = cam_dict(cam, 0, p['pitch'], p['fov'])
-    _d = np.array(ALIGN.get(str(HOLD_REP[n]), {}).get('man', [0, 0, 0]))
+    _d = np.array(ALIGN.get(str(n), {}).get('man', [0, 0, 0]))
     focus = float(np.linalg.norm(np.array([S1X, -84, -11]) + _d - cam))      # focus follows the aligned figure
-    return L, c, dict(focus=focus, aperture=0.0016, maxblur=0.035)
+    return L, c, dict(focus=focus, aperture=0.0016, maxblur=0.035, coc=0.009)   # hands beside the head stay sharp, as in the reference
 
 
 
@@ -141,7 +141,7 @@ def lobby(n=999):
     # the real camera also panned left, so the background slides right faster than a translating camera shows:
     # place the curtains where the reference shows them (image x of their centre, 944 px frame)
     def pan_u(u0):
-        a = min(1.0, max(0.0, (n - 95) / 45.0)); a = a * a * (3 - 2 * a)
+        a = min(1.0, max(0.0, (n - 112) / 38.0)); a = a * a * (3 - 2 * a)     # the curtains leave frame 112-150, as in the reference
         return u0 + 430 * a
     def at_u(u, Z):
         c = np.array(F23[min(max(n, 49), 247)]['cam']); fy = (530 / 2) / math.tan(math.radians(S23['fov']) / 2)
@@ -167,7 +167,8 @@ def man_place(n):
     then steps up close to the lens (frame 66 on: only his chin is in frame)."""
     E = {int(k): v[0] for k, v in S23['man_entrance'].items()}        # his head, measured (at the woman's depth)
     off = {55: 12, 57: 12, 59: 12, 61: 10, 63: 6, 65: 4}
-    keys = [(0, E[55] + 70), (54, E[55] + 70)] + [(k, E[k] + off[k]) for k in (55, 57, 59, 61, 63)]
+    # in the reference only a dark sliver shows at frame 55; his head appears at 57
+    keys = [(0, E[55] + 45), (54, E[55] + 45), (55, E[55] + 28)] + [(k, E[k] + off[k]) for k in (57, 59, 61, 63)]
     if n >= 65:
         return MAN_END, dict(armL=-4, armR=-4, headYaw=-10)
     if n >= 63:
@@ -196,9 +197,8 @@ def scaled_hair(lines_, k=1.12):
 def shot23(n):
     fr = F23[n]
     L = lobby(n)
-    oa = -14
-    off = minifig(standing(*O_TORSO, -4), OFFICER, dict(headRoll=fr['officer_roll'], headYaw=4, armR=oa, armL=oa))
-    off = [l for l in off if not l.endswith('3820.dat')]   # his hands are never seen in the clip
+    oa = 0                      # arms hang straight down, hands included
+    off = minifig(standing(*O_TORSO, 8), OFFICER, dict(headRoll=fr['officer_roll'], headYaw=-8, armR=oa, armL=oa))
     L += tagged('officer', n, off)
     face = 0 if n < 66 else 180
     tilt = 0 if n < 145 else min(14.0, (n - 145) * 0.9)          # she lowers her head during the tilt-up
@@ -208,7 +208,7 @@ def shot23(n):
     L += tagged('man', n, minifig(standing(mpos[0], mpos[1], mpos[2], 120), dict(MAN, torso='973.dat'), mp))   # seen from the side: plain black jacket
     cam = np.array(fr['cam'])
     c = cam_dict(cam, 0, 0, S23['fov'])
-    _a = ALIGN.get(str(HOLD_REP[n]), {})
+    _a = ALIGN.get(str(n), {})
     eo = E_O + np.array(_a.get('officer', [0, 0, 0])); ew = E_W + np.array(_a.get('woman', [0, 0, 0]))
     tgt = eo if n >= 150 else (ew if n < 135 else ew + (eo - ew) * (n - 135) / 15)
     focus = float(tgt[2] - cam[2])

@@ -45,6 +45,14 @@ Pozycje postaci są dopasowane do **obrysów wyciętych z oryginału**, klatka p
 4. W ujęciu 1 kąty obu ramion i nadgarstków są dobrane tak, żeby dłonie leżały na obrysach dłoni z oryginału,
    a ramiona w obrysie sylwetki (`zrodla/armfit.py`, `zrodla/pomiary/armfit.json`).
 5. Ostrość podąża za przesuniętą postacią.
+6. **Bez drgań:** pomiar z pojedynczej klatki ma szum, więc przesunięcia są wygładzone w czasie
+   (`zrodla/smooth_align.py`). Oficer stoi w oryginale nieruchomo, więc ma jedno stałe położenie.
+   Kobieta i mężczyzna w czerni zmieniają położenie tylko płynnie. Mężczyzna w ujęciu 1 rusza się naprawdę,
+   więc usuwany jest tylko szum pomiaru.
+7. **Ręce w ujęciu 1** są dopasowane dla całej sekwencji naraz (`zrodla/armfit_dp.py`, algorytm Viterbiego):
+   dłonie leżą na obrysach dłoni, ramiona w obrysie sylwetki, ruch jest płynny, dłonie nie zasłaniają twarzy,
+   a ramię ma tylko taki zakres ruchu, jaki ma figurka. Gdy dłoni nie widać w oryginale, ręka zostaje opuszczona.
+8. Oficer ma ręce z dłońmi, opuszczone wzdłuż ciała.
 
 **Kontrola:** `porownanie_obrys.mp4` i `porownanie_obrys_klatki.jpg` pokazują mój film z nałożonym
 obrysem oryginału (zielony) i obrysem moich postaci (czerwony). Średnie pokrycie sylwetek (IoU, 1,0 = idealnie):
