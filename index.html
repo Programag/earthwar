@@ -727,6 +727,14 @@ body{background:#000;color:#000;font:16px/1.35 "Helvetica Neue",Helvetica,Arial,
 .spin{width:36px;height:36px;margin:0 auto 12px;border:4px solid #666;border-top-color:#fff;border-radius:50%;animation:s 1s linear infinite}
 @keyframes s{to{transform:rotate(1turn)}}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:4s}}
+#plc{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:4px 12px;border:0;border-top:2px solid #000;background:#fff;color:#000;font:inherit;font-size:14px;text-align:left;cursor:pointer}
+#plc::after{content:"";flex:none;margin-left:auto;width:8px;height:8px;border:solid #000;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+#plc[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+#cats{display:flex;flex-wrap:wrap;gap:6px;padding:2px 12px 12px;max-height:45vh;overflow:auto}
+#cats[hidden]{display:none}
+#cats button{min-height:40px;padding:0 11px;border:2px solid #000;background:#fff;color:#000;font:inherit;font-size:13px;cursor:pointer}
+#cats button[aria-pressed=true]{background:#000;color:#fff}
+#cats small{font-size:11px;opacity:.75}
 #pn{margin-left:auto;min-width:28px;padding:1px 7px;border-radius:12px;background:#000;color:#fff;font-size:13px;text-align:center}
 #pbar{display:flex;align-items:center;gap:8px;min-height:44px;padding-left:12px;border-top:2px solid #000;font-size:12px}
 #pst{flex:1}
@@ -749,6 +757,8 @@ body{background:#000;color:#000;font:16px/1.35 "Helvetica Neue",Helvetica,Arial,
   <p id="warn" hidden></p>
   <input id="q" type="search" placeholder="Szukaj miejsca, np. Hel" aria-label="Szukaj kamery" autocomplete="off">
   <ul id="hits"></ul>
+  <button id="plc" type="button" aria-expanded="false" aria-controls="cats"></button>
+  <div id="cats" hidden></div>
   <label><input id="live" type="checkbox"> Tylko ciągłe wideo</label>
   <label><input id="ppl" type="checkbox"> Tylko kamery z ludźmi <b id="pn">0</b></label>
   <div id="pbar"><span id="pst"></span><button id="pgo" type="button">Wstrzymaj</button></div>
@@ -2080,30 +2090,31 @@ const CAMS=[
 [49.678,19.20235,"Żywiec, Juszczyna, ul. Widokowa","v","https://api.streamway.io/v1/stream/e351b647-85a0-4e1e-8194-d2ea0810083a/manifest","LookCam",1],
 [50.46123,17.97457,"Żywocice – Gniazdo bocianie","v","https://cam.lokalna.net/hls/bociany_zywocice/index.m3u8","ptaki-silesiana.pl"]
 ];
+// Rodzaj miejsca kolejnych kamer z CAMS, opis liter w TYPES
+const KIND="rxxxxuwksxssrprwxxrsrrrkkggskdrskkukrxdwksxsswwwuxskkkkrrkkkxrxwrgsxuxuuxxruxrxkkkxxswppppwkrxxkrddrxxsxkssxxppsrxksxxxkrxggxgssxxxxxkrrxrkkxrkkrxxxxxppxukkggggggxrrwsgpzrrwruxxxxpppuxrrwxuxwxxddxxxkdxxrwprkkkwkxxpppppppppppzpwgxxxzxxwwxxxxxdsduxxxrwkwskwrswwwwggwxxxxxruxxrxggsxssxdpuxxgkwukkxgxxrwsxdrdrpxppppddpukrrzrxxkrrdduxxdxrrxrxppwkkksskxxxxrxxxsuxxuugskxssggsgkppgggdxsxrrukzzzzsrkrrzrxggsgrzssxxkduxdxxrrugzzzzzxpppppgrxkwrruxkdxxzrdwdkxrkxdrxxxrxxrrruxuxxkdkkrruuwpwssxrkdrrxddxuzkkrrxgxksxsrkxxxkxxdkxkxrdxxxxxzgkrkkxxrxddxduudddddddduddddddddxxrrrdkdddddxddddddwwxrkukkkkkkrxkxrxgussrkruxxxwkxrrkzddxxwrpppppxkggggwwwdgggsgkxrrdrskwkrupxkxxwwrxrrxdkkkrrkkxgksgrzdxrxxxgkxrxkxxxkuxxkrxkkwzwkkkrkkxkrkrrxxdrxrxpkkxxkzrwgrsxkxrddkxxxzsxrkdwkxxxkxgxkxrurkukrxrrdrxxswwxkkzpppprpkkxkxwxgrdddkxdrxkxddxxxkkwxkukrxdrwwkdkdzzxkxdkppprkwwwxzkkxkwwrxxxwwsskkwsxxrrdkxurrswkkkkrsrxwwrkzggkgwwurprpppxxrgkgddkdkdxuuxxrrxxxkxrkrrdxrxsxxxxrkggxxxxrkkggggxrrxudgwxdgduwuwwuwwwggrxwkddxruudxwuwwxrdrwkxssrsxxxxsgggggurgxxrrrwwkkrrxrxxzruwwkzzxugwrxzrdrrdpskwxrxdrdkkurxxuppgdgsssdggrrwxxxxzrzzrxxxzzxrkrssskurwzzrrddxksskkkssswwwkxxssggrkdxrruxrkkkkskkrxkxzxxxkkkkxxkxkkdrkkxdgrxxdwwdwwxppppdpdwszkkxkrdrrxxduggksxrrwxrwxxxkswwxggxsuurkkrxkrduxkxpppxkrkudududddxxxrxddddddududdrkxxxkkxxrrkkdduuppssdkuxxz";
 // Numery kamer z listy CAMS, na których ludzie bywają , od najczęstszych: sprawdzane jako pierwsze
 const HOT=[1178,381,492,1139,1150,1270,433,547,657,1210,172,358,474,1285,473,735,1042,435,533,711,897,436,1294,144,814,192,316,1206,242,380,538,309,337,587,1213,1242,152,526,572,703,1280,284,431,699,751,272,470,720,887,95,53,211,698,998,789,104,960,1120,248,252,1158,642,752,764,807,531,718,1194,231,1049,579,715,898,1196,363,0,12,14,18,20,21,22,27,30,31,36,39,42,44,55,56,61,66,74,77,86,92,96,105,106,112,115,120,134,137,141,142,163,164,166,173,184,197,200,215,219,222,223,225,229,249,265,266,273,283,297,302,304,314,317,323,324,332,335,338,354,359,364,365,373,378,388,391,392,394,400,402,434,442,448,452,454,459,460,461,471,472,479,481,485,494,495,500,502,516,518,519,520,521,522,557,558,559,560,596,599,607,616,617,618,640,647,648,656,659,665,674,678,685,696,713,714,737,747,761,767,769,770,772,773,774,783,784,786,803,819,858,859,866,872,874,882,886,895,899,926,928,938,939,947,955,966,968,971,974,984,990,994,997,1000,1001,1002,1012,1013,1020,1021,1027,1029,1033,1034,1047,1050,1053,1057,1068,1073,1074,1075,1076,1080,1081,1098,1100,1101,1105,1110,1111,1129,1130,1131,1134,1142,1147,1169,1180,1201,1202,1205,1222,1230,1232,1235,1238,1249,1262,1268,1278,1284,1290,1295];
 // Słupki, pomniki i plakaty, które wyglądają jak ludzie: numer kamery i prostokąty w ułamkach obrazu
 const STILL={"53":[[0.3,0.221,0.348,0.464],[0.389,0.189,0.433,0.317]],"95":[[0.671,0.471,0.79,0.863]],"104":[[0.595,0.518,0.616,0.617],[0.641,0.54,0.662,0.611]],"211":[[0.849,0.607,0.861,0.654]],"231":[[0.0,0.003,0.201,0.988]],"248":[[0.745,0.72,0.768,0.836]],"252":[[0.613,0.325,0.632,0.394]],"272":[[0.27,0.944,0.285,1.0]],"284":[[0.202,0.291,0.226,0.354]],"363":[[0.366,0.374,0.398,0.477]],"431":[[0.769,0.163,0.826,0.366],[0.768,0.164,0.826,0.366],[0.406,0.064,0.579,0.425],[0.406,0.07,0.578,0.433],[0.405,0.06,0.58,0.43],[0.4,0.05,0.6,0.97]],"470":[[0.323,0.115,0.355,0.282]],"531":[[0.39,0.171,0.409,0.251]],"572":[[0.41,0.243,0.425,0.312]],"579":[[0.572,0.213,0.923,0.992]],"642":[[0.882,0.604,0.897,0.685]],"698":[[0.513,0.564,0.529,0.634]],"699":[[0.801,0.446,0.846,0.553]],"703":[[0.834,0.14,0.917,0.331]],"715":[[0.961,0.311,0.992,0.412]],"718":[[0.867,0.954,0.905,1.0]],"720":[[0.867,0.955,0.906,1.0]],"751":[[0.374,0.024,0.419,0.227]],"752":[[0.562,0.378,0.585,0.519],[0.504,0.38,0.545,0.57]],"764":[[0.23,0.327,0.283,0.569]],"789":[[0.25,0.084,0.501,0.896]],"807":[[0.693,0.43,0.704,0.482]],"846":[[0.945,0.433,1.0,0.935]],"887":[[0.491,0.81,0.549,1.0]],"896":[[0.218,0.083,0.297,0.259]],"898":[[0.216,0.086,0.299,0.267]],"960":[[0.09,0.566,0.106,0.645]],"998":[[0.039,0.632,0.171,0.996]],"1049":[[0.554,0.826,0.568,0.886]],"1120":[[0.121,0.226,0.197,0.519]],"1121":[[0.4,0.23,0.504,0.473]],"1158":[[0.487,0.123,0.51,0.172]],"1194":[[0.795,0.172,0.917,0.55]],"1196":[[0.157,0.362,0.264,0.666],[0.789,0.171,0.915,0.548]],"1280":[[0.046,0.013,0.177,0.352]]};
 </script>
 <script id="wk" type="text/plain">
-// Model people.onnx: YOLOX-s (Megvii, Apache-2.0) w kadrze 832x480, wagi zapisane w połowie dokładności. ONNX Runtime Web: MIT.
+// Modele people.onnx (YOLOX-s) i people-nano.onnx (YOLOX-nano): Megvii, Apache-2.0, wagi zapisane w połowie dokładności. ONNX Runtime Web: MIT.
 // Wątek w tle: bierze jedną klatkę z kamery i szuka na niej sylwetek ludzi.
 // Obraz nie jest zapisywany ani nigdzie wysyłany; nie ma rozpoznawania twarzy ani tożsamości.
 const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/',W=832,H=480,MIN=.5;
-let net=null,busy=false;const wait=[];
-const inp=new Float32Array(3*W*H);
+let net=null,fast=null,busy=false;const wait=[];
 async function start(model,gpu){
   importScripts(ORT+(gpu?'ort.webgpu.min.js':'ort.wasm.min.js'));
   ort.env.wasm.wasmPaths=ORT;ort.env.wasm.numThreads=1;ort.env.logLevel='error';
-  const r=await fetch(model);if(!r.ok)throw Error('model '+r.status);
-  net=await ort.InferenceSession.create(await r.arrayBuffer(),{executionProviders:[gpu?'webgpu':'wasm']});
-  await find({d:new Uint8ClampedArray(4*W*H),w:W,h:H,k:1});
+  const o={executionProviders:[gpu?'webgpu':'wasm']},load=async f=>{const r=await fetch(f);if(!r.ok)throw Error('model '+r.status);return ort.InferenceSession.create(await r.arrayBuffer(),o)};
+  fast=await load(model.replace('.onnx','-nano.onnx'));net=await load(model);
+  const d=new Uint8ClampedArray(4*W*H);await run(fast,d,0,0,W,H,.9);await run(net,d,0,0,320,320,.9);
 }
 // Wykrywanie idzie po kolei; otwarty podgląd ma pierwszeństwo.
-function find(img,first){return new Promise((ok,no)=>{wait[first?'unshift':'push']({img,ok,no});pump()})}
+function find(img,first,skip=[]){return new Promise((ok,no)=>{wait[first?'unshift':'push']({img,first,skip,ok,no});pump()})}
 async function pump(){
   if(busy)return;busy=true;
-  while(wait.length){const j=wait.shift();try{j.ok(await infer(j.img))}catch(e){j.no(e)}}
+  while(wait.length){const j=wait.shift();try{j.ok(await infer(j.img,j.first,j.skip))}catch(e){j.no(e)}}
   busy=false;
 }
 // Klatka wideo prosto z dekodera, zmniejszana przez uśrednianie. Bez płótna, bo ono nie zwalnia pamięci po klatkach wideo.
@@ -2127,26 +2138,43 @@ async function small(img){
   const c=new OffscreenCanvas(W,H),x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#727272';x.fillRect(0,0,W,H);x.drawImage(img,0,0,w*k,h*k);img.close();
   const d=x.getImageData(0,0,W,H).data;c.width=c.height=1;return {d,w,h,k};
 }
-async function infer({d,w,h,k}){
-  const n=W*H;
-  for(let i=0,p=0;i<n;i++,p+=4){inp[i]=d[p+2];inp[n+i]=d[p+1];inp[2*n+i]=d[p]}
-  const out=await net.run({images:new ort.Tensor('float32',inp,[1,3,H,W])}),y=out.output.data,c=[];let a=0;
-  for(const s of[8,16,32])for(let r=0;r<H/s;r++)for(let q=0;q<W/s;q++,a+=85){
-    const p=y[a+4]*y[a+5];if(p<MIN)continue;
-    const X=(y[a]+q)*s/k/w,Y=(y[a+1]+r)*s/k/h,B=Math.exp(y[a+2])*s/k/w/2,C=Math.exp(y[a+3])*s/k/h/2;
-    c.push([Math.max(0,X-B),Math.max(0,Y-C),Math.min(1,X+B),Math.min(1,Y+C),p]);
+// Wycinek klatki przez model -> prostokąty w pikselach kadru, od najpewniejszych
+const mem={};
+async function run(net,d,l,t,w,h,min){
+  const n=w*h,inp=mem[n]??=new Float32Array(3*n);
+  for(let r=0,i=0;r<h;r++)for(let p=((t+r)*W+l)*4,q=0;q<w;q++,i++,p+=4){inp[i]=d[p+2];inp[n+i]=d[p+1];inp[2*n+i]=d[p]}
+  const x=new ort.Tensor('float32',inp,[1,3,h,w]),out=await net.run({[net.inputNames[0]]:x}),v=out[net.outputNames[0]],y=v.data,c=[];let a=0;
+  for(const s of[8,16,32])for(let r=0;r<h/s;r++)for(let q=0;q<w/s;q++,a+=85){
+    const p=y[a+4]*y[a+5];if(p<min)continue;
+    const X=(y[a]+q)*s+l,Y=(y[a+1]+r)*s+t,B=Math.exp(y[a+2])*s/2,C=Math.exp(y[a+3])*s/2;c.push([X-B,Y-C,X+B,Y+C,p]);
   }
-  out.output.dispose?.();
-  const keep=[];for(const b of c.sort((a,b)=>b[4]-a[4]))if(keep.every(q=>iou(b,q)<.5))keep.push(b);
-  return keep;
+  v.dispose?.();x.dispose?.();
+  return best(c);
+}
+const best=c=>{const k=[];for(const b of c.sort((a,b)=>b[4]-a[4]))if(k.every(q=>iou(b,q)<.5))k.push(b);return k};
+// Mały model wskazuje podejrzane miejsca, a dokładny ogląda tylko ich okolice. W tle wystarczy pierwsza potwierdzona osoba,
+// na podglądzie (`all`) potrzebne są wszystkie. `skip` to znane pomniki i słupki.
+async function infer({d,w,h,k},all,skip){
+  const px=skip.map(b=>[b[0]*w*k,b[1]*h*k,b[2]*w*k,b[3]*h*k]),real=b=>px.every(q=>iou(b,q)<.6);
+  let left=(await run(fast,d,0,0,W,H,.08)).filter(real),hit=[];
+  for(let n=0;left.length&&(all||!hit.length);n++){
+    if(n===3){hit.push(...(await run(net,d,0,0,W,H,MIN)).filter(real));break}
+    const b=left[0],q=Math.max(b[2]-b[0],b[3]-b[1])<224?320:480,at=(c,m)=>Math.max(0,Math.min(m-q,c-q/2))&~7,l=at((b[0]+b[2])/2,W),t=at((b[1]+b[3])/2,H);
+    hit.push(...(await run(net,d,l,t,q,q,MIN)).filter(real));
+    left=left.slice(1).filter(b=>b[0]<l-4||b[1]<t-4||b[2]>l+q+4||b[3]>t+q+4);
+  }
+  return best(hit).map(b=>[Math.max(0,b[0]/k/w),Math.max(0,b[1]/k/h),Math.min(1,b[2]/k/w),Math.min(1,b[3]/k/h),b[4]]);
 }
 const iou=(a,b)=>{const i=Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));return i/((a[2]-a[0])*(a[3]-a[1])+(b[2]-b[0])*(b[3]-b[1])-i)};
 
 let used=0;
 const get=async(u,sig)=>{const r=await fetch(u,{signal:sig});if(!r.ok)throw Error('http '+r.status);return r};
+const last=new Map();
 async function photo(id,sig){
   const u=/^\d+$/.test(id)?`https://imgproxy.windy.com/_/full/plain/current/${id}/original.jpg`:id;
   const b=await(await get(u+(u.includes('?')?'&':'?')+'t='+Math.floor(Date.now()/60000),sig)).blob();used+=b.size;
+  // to samo zdjęcie co poprzednio: nie ma czego sprawdzać
+  const z=new Uint8Array(await crypto.subtle.digest('SHA-1',await b.arrayBuffer())).join();if(last.get(id)===z)throw 'same';last.set(id,z);
   return createImageBitmap(b);
 }
 async function stream(u,sig){
@@ -2223,10 +2251,10 @@ function decode(codec,data,description){
 onmessage=async({data:m})=>{
   if(m.model){try{await start(m.model,m.gpu);postMessage({up:true})}catch(e){postMessage({up:false,err:String(e)})}return}
   if(m.clock){setInterval(()=>postMessage({tick:1}),1000);return}
-  if(m.frame){try{postMessage({id:m.id,boxes:await find(m.frame,m.first)})}catch(e){postMessage({id:m.id,err:String(e)})}return}
+  if(m.frame){try{postMessage({id:m.id,boxes:await find(m.frame,m.first,m.skip)})}catch(e){postMessage({id:m.id,err:String(e)})}return}
   const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
   try{const frame=await small(m.img||await(m.kind==='v'?stream(m.url,c.signal):photo(m.url,c.signal)));postMessage({id:m.id,frame,used},[frame.d.buffer])}
-  catch(e){c.abort();postMessage({id:m.id,err:String(e),used})}
+  catch(e){c.abort();postMessage(e==='same'?{id:m.id,same:true,used}:{id:m.id,err:String(e),used})}
   clearTimeout(t);used=0;
 };
 
@@ -2242,7 +2270,7 @@ const still={interactive:false};
 L.polygon([[[-80,-200],[-80,200],[85,200],[85,-200]],PL.o],{...still,stroke:false,fillColor:'#000',fillOpacity:1}).addTo(map);
 L.polyline(PL.i,{...still,color:'#000',weight:1,opacity:.45}).addTo(map);
 const poland=L.latLngBounds(PL.o);
-const fit=()=>map.fitBounds(poland,innerWidth>900?{paddingTopLeft:[200,16],paddingBottomRight:[16,16]}:{paddingTopLeft:[8,280],paddingBottomRight:[8,30]});
+const fit=()=>map.fitBounds(poland,innerWidth>900?{paddingTopLeft:[200,16],paddingBottomRight:[16,16]}:{paddingTopLeft:[8,325],paddingBottomRight:[8,30]});
 fit();
 
 const full=L.divIcon({className:'pin',iconSize:[22,30],iconAnchor:[11,29],html:'<svg width="22" height="30" viewBox="0 0 22 30"><path d="M11 29C11 29 21 17.5 21 11A10 10 0 1 0 1 11C1 17.5 11 29 11 29Z" fill="#000" stroke="#fff" stroke-width="1.8"/><circle cx="11" cy="11" r="4" fill="#fff"/></svg>'});
@@ -2250,7 +2278,21 @@ const group=L.markerClusterGroup({maxClusterRadius:z=>z<8?46:z<12?36:24,showCove
   iconCreateFunction:c=>{const n=c.getChildCount(),s=n<10?28:n<100?34:42;return L.divIcon({className:'',html:`<div class="cl" style="width:${s}px;height:${s}px">${n}</div>`,iconSize:[s,s]})}});
 const marks=CAMS.map(c=>{const m=L.marker([c[0],c[1]],{icon:full,alt:c[2]});m.cam=c;m.on('click',()=>open(m));return m});
 map.addLayer(group);
-const wanted=()=>marks.filter(m=>m===cur&&$('ppl').checked&&m.boxes||(!$('live').checked||!'kj'.includes(m.cam[3]))&&(!$('ppl').checked||m.boxes?.length)&&!(noWeb&&m.cam[3]==='y'));
+// Rodzaje miejsc: nic nie zaznaczone = wszystkie. Szukanie ludzi też sprawdza tylko zaznaczone.
+const TYPES={r:'Rynki i place',u:'Ulice i deptaki',d:'Drogi',k:'Kościoły',p:'Morze i plaże',w:'Jeziora i rzeki',s:'Stoki narciarskie',g:'Góry',z:'Zwierzęta',x:'Panoramy i inne'};
+const picks=new Set();try{for(const t of localStorage.miejsca||'')if(TYPES[t])picks.add(t)}catch{}
+marks.forEach((m,i)=>m.type=KIND[i]);
+const chosen=m=>!picks.size||picks.has(m.type);
+let picked=()=>{};
+const places=()=>{const l=Object.keys(TYPES).filter(t=>picks.has(t)).map(t=>TYPES[t]);$('plc').textContent='Miejsca: '+(l.length?l.join(', ').toLowerCase():'wszystkie')};
+for(const [t,n] of Object.entries(TYPES)){
+  const b=document.createElement('button'),c=document.createElement('small');b.type='button';b.ariaPressed=picks.has(t);c.textContent=marks.filter(m=>m.type===t).length;b.append(n+' ',c);
+  b.onclick=()=>{picks.has(t)?picks.delete(t):picks.add(t);b.ariaPressed=picks.has(t);try{localStorage.miejsca=[...picks].join('')}catch{}places();show();picked()};
+  $('cats').append(b);
+}
+$('plc').onclick=()=>{const o=$('cats').hidden;$('cats').hidden=!o;$('plc').ariaExpanded=o};
+places();
+const wanted=()=>marks.filter(m=>m===cur&&$('ppl').checked&&m.boxes||chosen(m)&&(!$('live').checked||!'kj'.includes(m.cam[3]))&&(!$('ppl').checked||m.boxes?.length)&&!(noWeb&&m.cam[3]==='y'));
 const forms=n=>{const p=new Intl.PluralRules('pl').select(n);return n.toLocaleString('pl-PL')+(p==='one'?' kamera':p==='few'?' kamery':' kamer')};
 const count=n=>$('cnt').textContent=forms(n)+($('ppl').checked?', gdzie teraz widać ludzi.':' z podglądem. Kliknij pinezkę.');
 const show=()=>{close();const v=wanted();group.clearLayers();group.addLayers(v);count(v.length)};
@@ -2364,16 +2406,17 @@ function remember(m){
 }
 watch.forEach(m=>{m.last=0;m.gap=1;m.boxes=[];m.still=(STILL[CAMS.indexOf(m.cam)]||[]).map(b=>({b,n:30,t:0}))});
 let srv=null,lost=0; // odpowiedź serwera, jeśli mapa jest z niego otwarta: wtedy to on pilnuje kamer
-const jobs=new Map(),team=[];let eyes=null,busy=0,most=0;let jid=0,run=false,ready=false,seen=0,mb=0,soon=0,why='';
+const jobs=new Map(),team=[];let eyes=null,busy=0,most=0;let jid=0,run=false,ready=false,mb=0,soon=0,why='';
 const over=(a,b)=>{const i=Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));return i/((a[2]-a[0])*(a[3]-a[1])+(b[2]-b[0])*(b[3]-b[1])-i)};
 // Sylwetka, która od 10 minut tkwi w tym samym miejscu, to plakat, pomnik albo bałwan, a nie człowiek.
-const moving=(m,b)=>!m.still.some(s=>s.n>5&&Date.now()-s.t>6e5&&over(s.b,b)>(s.t?.8:.6));
+const fixed=s=>s.n>5&&Date.now()-s.t>6e5;
+const moving=(m,b)=>!m.still.some(s=>fixed(s)&&over(s.b,b)>(s.t?.8:.6));
 function result(m,r){
-  if(!m.last)seen++;
   m.last=Date.now();mb+=(r.used||0)/1e6;
-  if(r.err){m.boxes=[];m.gap=6e5*slowly}
+  if(r.same);
+  else if(r.err){m.boxes=[];m.gap=6e5*slowly}
   else{
-    for(const s of m.still){const b=r.boxes.find(b=>over(s.b,b)>.8);if(b){s.n++;s.b=b}else s.n--}
+    for(const s of m.still){const b=r.boxes.find(b=>over(s.b,b)>.8);if(b){s.n++;s.b=b}else if(!fixed(s))s.n--}
     m.still=m.still.filter(s=>s.n>0);
     for(const b of r.boxes)if(!m.still.some(s=>over(s.b,b)>.8))m.still.push({b,n:1,t:Date.now()});
     m.boxes=r.boxes.filter(b=>moving(m,b));
@@ -2382,8 +2425,9 @@ function result(m,r){
   if(!soon)soon=setTimeout(()=>{soon=0;fresh()},700);
 }
 function fresh(){
-  $('pn').textContent=marks.filter(m=>m.boxes?.length).length;
-  $('pst').textContent=srv?server():why||(!run?(crashes>1?'Telefonowi zabrakło pamięci, dlatego szukanie czeka na Wznów.':'Szukanie ludzi jest wstrzymane.'):!ready?'Uruchamiam szukanie ludzi…':seen<watch.length?`Szukam ludzi: ${seen} z ${watch.length} kamer`:`Pilnuję ${watch.length} kamer`)+(mb>1?` · ${mb<1e3?Math.round(mb)+' MB':(mb/1e3).toFixed(1).replace('.',',')+' GB'}`:'');
+  const mine=watch.filter(chosen),seen=mine.filter(m=>m.last).length;
+  $('pn').textContent=marks.filter(m=>m.boxes?.length&&chosen(m)).length;
+  $('pst').textContent=srv?server():why||(!run?(crashes>1?'Telefonowi zabrakło pamięci, dlatego szukanie czeka na Wznów.':'Szukanie ludzi jest wstrzymane.'):!ready?'Uruchamiam szukanie ludzi…':seen<mine.length?`Szukam ludzi: ${seen} z ${mine.length} kamer`:`Pilnuję ${mine.length} kamer`)+(mb>1?` · ${mb<1e3?Math.round(mb)+' MB':(mb/1e3).toFixed(1).replace('.',',')+' GB'}`:'');
   $('pgo').textContent=run?'Wstrzymaj':'Wznów';$('pgo').hidden=!!(why||srv);
   if(!$('ppl').checked)return;
   const want=new Set(wanted()),add=[...want].filter(m=>!group.hasLayer(m)),del=group.getLayers().filter(m=>!want.has(m)&&m!==cur);
@@ -2395,9 +2439,9 @@ function fresh(){
 function next(){
   if(!run||!ready||srv||phone&&(document.hidden||cur))return;const now=Date.now();
   while(busy<most){
-    let m=null,best=1;for(const c of watch){if(c.busy)continue;const s=c.last?(now-c.last)/c.gap:3;if(s>=best&&(!m||s>best)){best=s;m=c}}
+    let m=null,best=1;for(const c of watch){if(c.busy||!chosen(c))continue;const s=c.last?(now-c.last)/c.gap:3;if(s>=best&&(!m||s>best)){best=s;m=c}}
     if(!m)return;
-    m.busy=true;busy++;look({kind:m.cam[3],url:m.cam[4]},r=>{m.busy=false;busy--;result(m,r);next()});
+    m.busy=true;busy++;look({kind:m.cam[3],url:m.cam[4],skip:m.still.filter(fixed).map(s=>s.b)},r=>{m.busy=false;busy--;result(m,r);next()});
   }
 }
 // Klatka z kamery albo z otwartego podglądu -> prostokąty
@@ -2406,7 +2450,7 @@ function look(job,done,img){
   jobs.set(id,r=>{
     if(!r.frame)return done(r);
     const w=team.filter(w=>w.up).sort((a,b)=>a.n-b.n)[0];if(!w)return done({err:'brak modelu',used:r.used});
-    w.n++;jobs.set(id,q=>{w.n--;done({...q,used:r.used})});w.postMessage({id,frame:r.frame,first:!!img},[r.frame.d.buffer]);
+    w.n++;jobs.set(id,q=>{w.n--;done({...q,used:r.used})});w.postMessage({id,frame:r.frame,first:!!img,skip:job?.skip},[r.frame.d.buffer]);
   });
   eyes.postMessage(img?{id,img}:{id,...job},img?[img]:[]);
 }
@@ -2427,11 +2471,11 @@ function hire(gpu){
   w.onerror=()=>{if(!w.up)w.born({up:false,err:'wątek'})};
   w.postMessage({model:new URL('people.onnx',location.href).href,gpu});
 }
-// Karta graficzna: jeden szybki model. Bez niej kilka na procesorze, a na telefonie jeden, bo każdy zajmuje ok. 200 MB.
+// Karta graficzna: jeden szybki model. Bez niej kilka na procesorze, a na telefonie jeden albo dwa, bo każdy zajmuje ok. 200 MB.
 function crew(gpu){
   if(!eyes){eyes=worker();eyes.postMessage({clock:1})}
-  const n=gpu||phone?1:Math.max(1,Math.min(3,(navigator.hardwareConcurrency||2)>>1));
-  most=crashes?1:phone?3:gpu?12:n*3;for(let i=n;i--;)hire(gpu);
+  const n=gpu?1:phone?(!crashes&&navigator.deviceMemory>=6?2:1):Math.max(1,Math.min(3,(navigator.hardwareConcurrency||2)>>1));
+  most=crashes?2:phone?n*5:gpu?12:n*4;for(let i=n;i--;)hire(gpu);
 }
 // Jeśli strona zniknęła w trakcie szukania (zabrakło pamięci), następnym razem szuka oszczędniej, a po drugim razie czeka na „Wznów”.
 let crashes=0;const mark=on=>{try{if(on)localStorage.szuka=Date.now();else localStorage.removeItem('szuka')}catch{}};
@@ -2482,6 +2526,7 @@ function frames(m,el){
   };loop();
 }
 $('pgo').onclick=()=>go(!run);
+picked=()=>{fresh();next()};
 
 if(noWeb){why='Szukanie ludzi działa tylko po otwarciu mapy z adresu www.';fresh()}
 else begin();
