@@ -119,7 +119,16 @@ def shot1(n):
 S23 = json.load(open(os.path.join(MATCH, 'shot23_solution.json')))
 F23 = {fr['n']: fr for fr in S23['frames']}
 E_O, E_W = np.array(S23['E_O']), np.array(S23['E_W'])
-O_TORSO = (0.0, -24.0, 25.0)                                        # standing(x, ground, z)
+# officer: his eyes where the turning camera sees them; neck = eyes moved back to the head axis and down
+_oy = math.radians(S23['officer_yaw'])
+_front = np.array([-math.sin(_oy), 0.0, -math.cos(_oy)])
+O_NECK = tuple((E_O - 12.3 * _front + np.array([0, 14.0, 0])).tolist())      # torso origin (top of the torso)
+O_TORSO = (O_NECK[0], O_NECK[1] + 72, O_NECK[2])
+_v = E_O - np.array(F23[80]['cam']); _v[1] = 0; O_VIEW = _v / np.linalg.norm(_v)
+def AXROT(axis, a):
+    x, y, z = axis; c, s_, C = math.cos(a), math.sin(a), 1 - math.cos(a)
+    return np.array([[c + x * x * C, x * y * C - z * s_, x * z * C + y * s_, 0], [y * x * C + z * s_, c + y * y * C, y * z * C - x * s_, 0],
+                     [z * x * C - y * s_, z * y * C + x * s_, c + z * z * C, 0], [0, 0, 0, 1]])
 W_TORSO = (float(E_W[0]), float(E_W[1] + 24 - 9.37 + 72), float(E_W[2] + 12.27))
 _hand = np.array(S23['man_hand'])                                  # his visible (left) hand, measured
 _torso = _hand - (Ry(D(120)) @ np.array([23.69, 26.77, -9.9, 0.0]))[:3]
@@ -134,35 +143,24 @@ DINER = [dict(hair='3901.dat', hairC=BLACK, head='3626bp01.dat', torso='973p18.d
          dict(hair='40251.dat', hairC=BLACK, head='3626cp8s.dat', torso='973pbj.dat', torsoC=DRED, legC=DRED)]
 
 
-# The real camera turned: the background moves across the frame exactly as much as the woman does.
-# Measured: her eyes' x in the reference (smoothed), relative to frame 80; after frame 160 the move is over.
-def _pan_curve():
-    from scipy.ndimage import gaussian_filter1d
-    tr = json.load(open(os.path.join(MATCH, 'track23.json')))['woman']
-    ks = sorted(int(k) for k, v in tr.items() if v and 49 <= int(k) <= 162)
-    xs = np.interp(np.arange(49, 163), ks, [np.mean([p[0] for p in tr[str(k)]]) for k in ks])
-    xs = gaussian_filter1d(xs, 3, mode='nearest')
-    d = xs - xs[80 - 49]
-    d[:96 - 49] = 0.0                                     # the camera stands still until frame ~95
-    d = np.maximum.accumulate(np.maximum(d, 0))           # it only ever turns one way
-    return d
-_PC = _pan_curve()
-def SHIFT(n):
-    """how far (px, 944-wide frame) the background has moved right since frame 80"""
-    if n < 49: return 0.0
-    return float(_PC[min(n, 162) - 49])
 FY = (530 / 2) / math.tan(math.radians(S23['fov']) / 2)
-def PARALLAX(n, Z=331.0):
-    """how far a far point moves (px) only because my camera translates (frame 80 -> n)"""
-    c0, c = np.array(F23[80]['cam']), np.array(F23[min(max(n, 49), 247)]['cam'])
-    return float(-(c[0] - c0[0]) * FY / (Z - c[2]))
-S_FIN = SHIFT(247); P_FIN = PARALLAX(247)
-def BGPAN(n):
-    """extra slide for the background lights (they are placed as seen at the end of the move)"""
-    return (SHIFT(n) - S_FIN) - (PARALLAX(n) - P_FIN)
-# lit golden wall / dark wood boundary: just right of the woman's hair at frame 80 (x = 352 px in the reference)
 _c80 = np.array(F23[80]['cam'])
-GOLD_EDGE = float(_c80[0] + (352 - 472) * (331 - _c80[2]) / FY - BGPAN(80) * (331 - _c80[2]) / FY)
+# lit golden wall / dark wood boundary: just right of the woman's hair at frame 80 (x = 352 px in the reference)
+GOLD_EDGE = float(_c80[0] + (352 - 472) * (331 - _c80[2]) / FY)
+# things seen mostly after the camera has turned (lamps, guests, pillar) were laid out for the old sliding camera:
+# put each one where it appeared in frame 200, now seen through the turning camera (same distance from the lens)
+_OLD = json.load(open(os.path.join(MATCH, 'shot23_solution_translate.json')))
+_O200 = {f['n']: f for f in _OLD['frames']}[200]['cam']
+def _basis(cam):
+    pos = np.array(cam['pos'], float); f = np.array(cam['target'], float) - pos; f /= np.linalg.norm(f)
+    r = np.cross(f, [0, -1.0, 0]); r /= np.linalg.norm(r); u = np.cross(r, f); return pos, f, r, u
+def REMAP(P):
+    P = np.asarray(P, float)
+    po, fo, ro, uo = _basis(dict(pos=_O200, target=list(np.array(_O200) + [0, 0, 100.0])))
+    d = P - po; z = d @ fo; x = (d @ ro) / z; y = (d @ uo) / z; dist = np.linalg.norm(d)
+    fr = F23[200]; pn, fn, rn, un = _basis(cam_dict(np.array(fr['cam']), fr['yaw'], fr['pitch'], S23['fov']))
+    ray = fn + x * rn + y * un; ray /= np.linalg.norm(ray)
+    return pn + ray * dist
 
 def lobby(n=999):
     L = []
@@ -171,9 +169,9 @@ def lobby(n=999):
     # the real camera also panned left, so the background slides right faster than a translating camera shows:
     # place the curtains where the reference shows them (image x of their centre, 944 px frame)
     def pan_u(u0):
-        return u0 + SHIFT(n)
+        return u0
     def at_u(u, Z):
-        c = np.array(F23[min(max(n, 49), 247)]['cam']); fy = (530 / 2) / math.tan(math.radians(S23['fov']) / 2)
+        c = np.array(F23[80]['cam']); fy = FY                           # the set does not move
         return float(c[0] + (u - 472) * (Z - c[2]) / fy)
     if n >= 49:
         L.append(line('0x2301008', T(at_u(pan_u(420), 150), -250, 150) @ M([0, 0, 0, 0.9, 0, 0, 0, 1, 0, 0, 0, 1]), 'xcurtain.dat'))
@@ -183,11 +181,12 @@ def lobby(n=999):
                                                 torsoC=DBG, legC=DBG), {'armR': -4, 'armL': -4}) if not l.endswith('3820.dat')]
     # dark pillar at the left edge of the officer close-up (close to the camera, blurred)
     for k in range(-12, 3):
-        L.append(line(DBROWN, T(-62, 24 * k, 70), '3062b.dat'))
-        L.append(line(DBROWN, T(-62, 24 * k, 90), '3062b.dat'))
+        L.append(line(DBROWN, T(*REMAP([-62, 24 * k, 70])), '3062b.dat'))
+        L.append(line(DBROWN, T(*REMAP([-62, 24 * k, 90])), '3062b.dat'))
     # guests in the background (seated -> heads low)
     for (x, g, z, yaw), fig in zip([(-35, 45, 160, 20), (60, 40, 230, -30), (-130, 45, 200, 40), (215, 40, 250, -20)], DINER):
-        L += [l for l in minifig(standing(x, g, z, yaw), fig, {'armR': -6, 'armL': -6}) if not l.endswith('3820.dat')]
+        q = REMAP([x, g - 72, z])
+        L += [l for l in minifig(T(*q) @ Ry(D(yaw - 56)), fig, {'armR': -6, 'armL': -6}) if not l.endswith('3820.dat')]
     return L
 
 
@@ -227,10 +226,10 @@ def shot23(n):
     fr = F23[n]
     L = lobby(n)
     oa = 0                      # arms hang straight down, hands included
-    # in the reference the whole officer leans slightly to the right of the frame (eye line ~4.6 deg clockwise):
-    # tilt the whole figure about his neck, so his head stays where the outline put it
-    O_LEAN = float(os.environ.get('O_LEAN', '4.6'))
-    oplace = T(O_TORSO[0], O_TORSO[1] - 72, O_TORSO[2]) @ Rz(D(O_LEAN)) @ Ry(D(8))
+    # he stands where the turning camera finds him in the reference, facing it; the whole figure leans
+    # slightly to the right of the frame (eye line ~4.6 deg clockwise), tilted about his neck
+    O_LEAN = float(os.environ.get('O_LEAN', '6.0'))   # gives the measured 4.6 deg in the image
+    oplace = T(*O_NECK) @ AXROT(O_VIEW, D(O_LEAN)) @ Ry(D(S23['officer_yaw']))
     off = minifig(oplace, OFFICER, dict(headYaw=-8, armR=oa, armL=oa))
     L += tagged('officer', n, off)
     face = 0 if n < 66 else 180
@@ -240,11 +239,11 @@ def shot23(n):
     mpos, mp = man_place(n)
     L += tagged('man', n, minifig(standing(mpos[0], mpos[1], mpos[2], 120), dict(MAN, torso='973.dat'), mp))   # seen from the side: plain black jacket
     cam = np.array(fr['cam'])
-    c = cam_dict(cam, 0, 0, S23['fov'])
+    c = cam_dict(cam, fr['yaw'], fr['pitch'], S23['fov'])          # the camera stands still and turns
     _a = ALIGN.get(str(n), {})
     eo = E_O + np.array(_a.get('officer', [0, 0, 0])); ew = E_W + np.array(_a.get('woman', [0, 0, 0]))
     tgt = eo if n >= 150 else (ew if n < 135 else ew + (eo - ew) * (n - 135) / 15)
-    focus = float(tgt[2] - cam[2])
+    focus = float(np.linalg.norm(tgt - cam))
     return L, c, dict(focus=focus, aperture=0.0022, maxblur=0.05)
 
 LIGHTS = [
@@ -271,11 +270,11 @@ EMISSIVE = [
     dict(pos=[-575, -80, 340], size=[600, 560, 4], color='#fff3e2', intensity=2.0),      # shot-1 window
     # lobby (positions as seen at the end of the camera move; they slide with the pan, nothing fades on or off):
     # lit golden wall on the left, dark wood on the right, warm lamps on the golden wall
-    dict(pos=[GOLD_EDGE - 600, -120, 331], size=[1200, 800, 4], color='#b07a2c', intensity=0.85, shots=[2, 3, 4], pan=True),
-    dict(pos=[GOLD_EDGE + 600, -120, 331], size=[1200, 800, 4], color='#2c160a', intensity=1.0, shots=[2, 3, 4], pan=True),
-    dict(pos=[183, -148, 300], size=[88, 183, 4], color='#ffc98a', intensity=0.55, shots=[2, 3, 4], pan=True),
-    dict(pos=[330, -171, 300], size=[60, 110, 4], color='#ffc480', intensity=0.45, shots=[2, 3, 4], pan=True),
-    dict(pos=[260, -60, 300], size=[40, 90, 4], color='#ffbf78', intensity=0.35, shots=[2, 3, 4], pan=True),
+    dict(pos=[GOLD_EDGE - 900, -500, 331], size=[1800, 1800, 4], color='#b07a2c', intensity=0.85, shots=[2, 3, 4]),
+    dict(pos=[GOLD_EDGE + 600, -120, 331], size=[1200, 800, 4], color='#2c160a', intensity=1.0, shots=[2, 3, 4]),
+    dict(pos=REMAP([183, -148, 300]).tolist(), size=[88, 183, 88], color='#ffc98a', intensity=0.55, shots=[2, 3, 4]),
+    dict(pos=REMAP([330, -171, 300]).tolist(), size=[60, 110, 60], color='#ffc480', intensity=0.45, shots=[2, 3, 4]),
+    dict(pos=REMAP([260, -60, 300]).tolist(), size=[40, 90, 40], color='#ffbf78', intensity=0.35, shots=[2, 3, 4]),
 ]
 
 if __name__ == '__main__':
@@ -288,7 +287,7 @@ if __name__ == '__main__':
             f.write('\n'.join([f'0 Klatka {n} (odpowiada klatce {n} oryginalu)', f'0 Name: {name}', ''] + L) + '\n')
         shot = 1 if n < 49 else (2 if n < 128 else (3 if n < 168 else 4))
         frames.append(dict(ldr=f'film3/ldr/{name}', cam=cam, dof=dof, n=n, shot=shot,
-                           exposure=1.0 if shot == 1 else 0.9, bgpan=BGPAN(n) if n >= 49 else 0.0))
+                           exposure=1.0 if shot == 1 else 0.9))
     job = dict(w=W, h=H, exposure=1.0, ev=1.4, worldScale=0.6, spotScale=1.6, cocFrac=0.065, envIntensity=0.3, roughness=0.22, depthFar=2000, background='#1b0e07', edges=False, lights=LIGHTS, emissive=EMISSIVE,
                frames=frames)
     json.dump(job, open(os.path.join(OUT, 'job.json'), 'w'))

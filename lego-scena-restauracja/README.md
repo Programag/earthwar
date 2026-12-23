@@ -54,11 +54,11 @@ Pozycje postaci są dopasowane do **obrysów wyciętych z oryginału**, klatka p
    a ramię ma tylko taki zakres ruchu, jaki ma figurka. Gdy dłoni nie widać w oryginale, ręka zostaje opuszczona.
 8. Oficer ma ręce z dłońmi, opuszczone wzdłuż ciała, i jak w oryginale jest cały lekko przechylony w prawo
    (linia oczu ok. 4,6°, zmierzona w oryginale). Przechylony jest wokół szyi, więc głowa zostaje na obrysie.
-9. **Tło bez zmian światła:** w oryginale kamera się obraca, więc tło przesuwa się w kadrze dokładnie tyle co
-   kobieta (zmierzone: krawędź kotary i jej oczy przesuwają się o tyle samo pikseli). Całe tło (złota ściana,
-   ciemne drewno, lampy, kotary) przesuwa się więc razem, według zmierzonego ruchu kobiety w oryginale.
-   Krawędź kotary leży w tym samym miejscu co w oryginale (różnica do ~12 px). Nic się nie rozjaśnia ani nie gaśnie w czasie.
-   Kotary są matowe i ciemne, a tylne światło nie trafia w mężczyznę przy kamerze, więc nie ma jasnych błysków.
+9. **Rusza się tylko kamera.** Cała scena (ściana, kotary, lampy, goście, filar) stoi w miejscu.
+   Kamera stoi do klatki 95, potem obraca się w lewo (do ~56°) i jedzie w górę (~28 LDU), poziomo, bez pochylenia.
+   Obrót i wysokość policzono z położenia oczu kobiety, a potem oficera w każdej klatce oryginału
+   (`zrodla/pomiary/solve_rot.py`). Oficer stoi tam, gdzie widzi go obrócona kamera.
+   Kotary są matowe i ciemne, a czarne ubrania nie odbijają jasnej ściany.
 
 **Kontrola:** `porownanie_obrys.mp4` i `porownanie_obrys_klatki.jpg` pokazują mój film z nałożonym
 obrysem oryginału (zielony) i obrysem moich postaci (czerwony). Średnie pokrycie sylwetek (IoU, 1,0 = idealnie):
