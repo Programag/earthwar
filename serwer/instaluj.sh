@@ -9,8 +9,9 @@ DOM=/opt/mapa
 export DEBIAN_FRONTEND=noninteractive
 
 [ "$(id -u)" = 0 ] || { echo "Uruchom jako root (sudo)."; exit 1; }
-apt-get update -q
-apt-get install -yq git ffmpeg python3-venv caddy curl ca-certificates
+APT=(apt-get -o DPkg::Lock::Timeout=600)   # świeży serwer bywa zajęty własnymi aktualizacjami
+"${APT[@]}" update -q
+"${APT[@]}" install -yq git ffmpeg python3-venv caddy curl ca-certificates
 
 if [ -d "$DOM/.git" ]; then git -C "$DOM" pull -q --ff-only
 else git clone -q --depth 1 -b "$GALAZ" "$REPO" "$DOM"; fi
@@ -63,6 +64,14 @@ IP=$(curl -4fsS -m 15 https://checkip.amazonaws.com || curl -4fsS -m 15 https://
 [[ "$IP" =~ ^[0-9]+(\.[0-9]+){3}$ ]] || { echo "Nie udało się ustalić adresu IP."; exit 1; }
 ADRES=${1:-https://${IP//./-}.sslip.io}
 printf '%s {\n\treverse_proxy 127.0.0.1:8080\n}\n' "$ADRES" > /etc/caddy/Caddyfile
+
+# Obrazy Oracle Cloud mają zaporę, która przepuszcza tylko SSH: otwieramy strony www.
+if command -v iptables >/dev/null && iptables -S INPUT | grep -q -- '-j REJECT'; then
+  for P in 80 443; do
+    iptables -C INPUT -p tcp --dport $P -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -p tcp --dport $P -j ACCEPT
+  done
+  if command -v netfilter-persistent >/dev/null; then netfilter-persistent save; fi
+fi
 
 systemctl daemon-reload
 systemctl enable --now mapa mapa-aktualizacja.timer caddy
