@@ -2328,6 +2328,7 @@ const OPEN=/ipcamlive\.com|nartsport\.pl|wizjer\.pl/; // zdjęcia spoza Windy, k
 const canSee=m=>m.cam[3]==='v'?'VideoDecoder' in self:m.cam[3]==='k'||m.cam[3]==='j'&&OPEN.test(m.cam[4]);
 const watch=marks.filter(canSee).sort(()=>Math.random()-.5);
 watch.forEach(m=>{m.last=0;m.gap=1;m.boxes=[];m.still=[]});
+let srv=null,lost=0; // odpowiedź serwera, jeśli mapa jest z niego otwarta: wtedy to on pilnuje kamer
 const jobs=new Map(),team=[];let jid=0,run=false,ready=false,seen=0,mb=0,soon=0,why='';
 const over=(a,b)=>{const i=Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));return i/((a[2]-a[0])*(a[3]-a[1])+(b[2]-b[0])*(b[3]-b[1])-i)};
 // Sylwetka, która od 10 minut tkwi w tym samym miejscu, to plakat, pomnik albo bałwan, a nie człowiek.
@@ -2346,9 +2347,9 @@ function result(m,r){
   if(!soon)soon=setTimeout(()=>{soon=0;fresh()},700);
 }
 function fresh(){
-  $('pn').textContent=watch.filter(m=>m.boxes.length).length;
-  $('pst').textContent=why||(!run?'Szukanie ludzi jest wstrzymane.':!ready?'Uruchamiam szukanie ludzi…':seen<watch.length?`Szukam ludzi: ${seen} z ${watch.length} kamer`:`Pilnuję ${watch.length} kamer`)+(mb>1?` · ${mb<1e3?Math.round(mb)+' MB':(mb/1e3).toFixed(1).replace('.',',')+' GB'}`:'');
-  $('pgo').textContent=run?'Wstrzymaj':'Wznów';$('pgo').hidden=!!why;
+  $('pn').textContent=marks.filter(m=>m.boxes?.length).length;
+  $('pst').textContent=srv?server():why||(!run?'Szukanie ludzi jest wstrzymane.':!ready?'Uruchamiam szukanie ludzi…':seen<watch.length?`Szukam ludzi: ${seen} z ${watch.length} kamer`:`Pilnuję ${watch.length} kamer`)+(mb>1?` · ${mb<1e3?Math.round(mb)+' MB':(mb/1e3).toFixed(1).replace('.',',')+' GB'}`:'');
+  $('pgo').textContent=run?'Wstrzymaj':'Wznów';$('pgo').hidden=!!(why||srv);
   if(!$('ppl').checked)return;
   const want=new Set(wanted()),add=[...want].filter(m=>!group.hasLayer(m)),del=group.getLayers().filter(m=>!want.has(m)&&m!==cur);
   if(del.length)group.removeLayers(del);if(add.length)group.addLayers(add);
@@ -2356,7 +2357,7 @@ function fresh(){
   count(want.size);
 }
 function next(){
-  if(!run||!ready)return;const now=Date.now();
+  if(!run||!ready||srv)return;const now=Date.now();
   for(const w of team){if(!w.up)continue;
     while(w.n<w.max){
       let m=null,best=1;for(const c of watch){if(c.busy)continue;const s=c.last?(now-c.last)/c.gap:3;if(s>=best&&(!m||s>best)){best=s;m=c}}
@@ -2376,10 +2377,29 @@ function hire(gpu,max){
 }
 // Karta graficzna: jeden szybki wątek. Bez niej kilka wątków na procesorze.
 function crew(gpu){if(gpu)hire(true,12);else for(let i=Math.max(1,Math.min(3,(navigator.hardwareConcurrency||2)>>1));i--;)hire(false,3)}
-async function go(on){
-  run=on;fresh();if(!on)return;
-  if(!team.length){let a=null;try{a=await navigator.gpu?.requestAdapter()}catch{}if(!team.length)crew(!!a&&!a.info?.isFallbackAdapter)}
-  next();
+let asked=false;
+async function staff(){
+  if(asked)return;asked=true;let a=null;try{a=await navigator.gpu?.requestAdapter()}catch{}
+  crew(!!a&&!a.info?.isFallbackAdapter);
+}
+async function go(on){run=on;fresh();if(!on)return;await staff();next()}
+// Lista z serwera, odświeżana co 10 sekund.
+function server(){
+  const n=srv.kamer.toLocaleString('pl-PL'),t=Math.max(1,Math.ceil(srv.wiek/60));
+  if(lost>2)return 'Serwer nie odpowiada. Lista może być nieaktualna.';
+  return srv.sprawdzone<srv.kamer?`Serwer szuka ludzi: ${srv.sprawdzone} z ${n} kamer`:`Serwer pilnuje ${n} kamer. Wyniki z ostatnich ${t} min`;
+}
+async function ask(){
+  try{
+    const r=await fetch('ludzie.json',{cache:'no-cache',signal:AbortSignal.timeout(10000)});if(!r.ok)throw 0;
+    const d=await r.json();if(!d.ludzie)throw 0;
+    srv=d;lost=0;for(const m of marks)m.boxes=d.ludzie[m.cam[4]]||[];
+  }catch{if(!srv)return false;lost++}
+  fresh();return true;
+}
+async function begin(){
+  if(await ask()){run=true;setInterval(()=>{if(!document.hidden)ask()},10000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)ask()})}
+  else go(navigator.connection?.type!=='cellular'&&!navigator.connection?.saveData);
 }
 // Kwadraty na otwartym podglądzie, gdy włączony jest filtr z ludźmi.
 function frames(m,el){
@@ -2388,6 +2408,7 @@ function frames(m,el){
   const loop=async()=>{
     if(cur!==m||!c.isConnected)return;
     const again=()=>setTimeout(loop,m.cam[3]==='v'?250:6e4),w=team.find(w=>w.up);
+    if(srv&&$('ppl').checked)staff();
     if(!$('ppl').checked||!w||!run||document.hidden){c.width=c.width;return setTimeout(loop,500)}
     let img;try{img=await createImageBitmap(el,{resizeWidth:832,resizeQuality:'medium'})}catch{return again()}
     const id=++jid;jobs.set(id,r=>{
@@ -2402,7 +2423,7 @@ function frames(m,el){
 $('pgo').onclick=()=>go(!run);
 
 if(noWeb){why='Szukanie ludzi działa tylko po otwarciu mapy z adresu www.';fresh()}
-else go(navigator.connection?.type!=='cellular'&&!navigator.connection?.saveData);
+else begin();
 }
 </script>
 </body>
