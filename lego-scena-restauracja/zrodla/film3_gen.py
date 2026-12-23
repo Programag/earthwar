@@ -174,8 +174,9 @@ def lobby(n=999):
         c = np.array(F23[80]['cam']); fy = FY                           # the set does not move
         return float(c[0] + (u - 472) * (Z - c[2]) / fy)
     if n >= 49:
-        L.append(line('0x2301008', T(at_u(pan_u(420), 150), -250, 150) @ M([0, 0, 0, 0.9, 0, 0, 0, 1, 0, 0, 0, 1]), 'xcurtain.dat'))
-        L.append(line('0x2240c06', T(at_u(pan_u(860), 220), -250, 220) @ M([0, 0, 0, 2.4, 0, 0, 0, 1, 0, 0, 0, 1]), 'xcurtain.dat'))
+        # one dark curtain hanging just behind the woman. Its depth, place and width are fitted to how its left
+        # edge moves in the reference while the camera slides (x = 80.5, z = 40.8, 41 wide; error <= 16 px)
+        L.append(line('0x2582418', T(80.5 + 20.5, -250, 40.8) @ M([0, 0, 0, 41 / 60.0, 0, 0, 0, 1, 0, 0, 0, 1]), 'xcurtain.dat'))
     # a guest standing behind the woman's left shoulder (out of focus in the reference)
     L += [l for l in minifig(standing(18, 20, 110, 15), dict(hair='3901.dat', hairC=BLACK, head='3626bp01.dat', torso='973p18.dat',
                                                 torsoC=DBG, legC=DBG), {'armR': -4, 'armL': -4}) if not l.endswith('3820.dat')]
@@ -228,7 +229,7 @@ def shot23(n):
     oa = 0                      # arms hang straight down, hands included
     # he stands where the turning camera finds him in the reference, facing it; the whole figure leans
     # slightly to the right of the frame (eye line ~4.6 deg clockwise), tilted about his neck
-    O_LEAN = float(os.environ.get('O_LEAN', '6.0'))   # gives the measured 4.6 deg in the image
+    O_LEAN = float(os.environ.get('O_LEAN', '5.6'))   # head axis then tilts ~4.2 deg, as measured in the reference   # gives the measured 4.6 deg in the image
     oplace = T(*O_NECK) @ AXROT(O_VIEW, D(O_LEAN)) @ Ry(D(S23['officer_yaw']))
     off = minifig(oplace, OFFICER, dict(headYaw=-8, armR=oa, armL=oa))
     L += tagged('officer', n, off)
@@ -270,8 +271,8 @@ EMISSIVE = [
     dict(pos=[-575, -80, 340], size=[600, 560, 4], color='#fff3e2', intensity=2.0),      # shot-1 window
     # lobby (positions as seen at the end of the camera move; they slide with the pan, nothing fades on or off):
     # lit golden wall on the left, dark wood on the right, warm lamps on the golden wall
-    dict(pos=[GOLD_EDGE - 900, -500, 331], size=[1800, 1800, 4], color='#b07a2c', intensity=0.85, shots=[2, 3, 4]),
-    dict(pos=[GOLD_EDGE + 600, -120, 331], size=[1200, 800, 4], color='#2c160a', intensity=1.0, shots=[2, 3, 4]),
+    # far lit golden wall behind everything (the curtain in front of it gives the dark part)
+    dict(pos=[40, -300, 331], size=[2000, 1400, 4], color='#b07a2c', intensity=0.85, shots=[2, 3, 4]),
     dict(pos=REMAP([183, -148, 300]).tolist(), size=[88, 183, 88], color='#ffc98a', intensity=0.55, shots=[2, 3, 4]),
     dict(pos=REMAP([330, -171, 300]).tolist(), size=[60, 110, 60], color='#ffc480', intensity=0.45, shots=[2, 3, 4]),
     dict(pos=REMAP([260, -60, 300]).tolist(), size=[40, 90, 40], color='#ffbf78', intensity=0.35, shots=[2, 3, 4]),

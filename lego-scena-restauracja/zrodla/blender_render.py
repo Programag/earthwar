@@ -113,7 +113,7 @@ def plastic(code):
     ramp = N.new('ShaderNodeMapRange')
     ramp.inputs['From Min'].default_value = 0.35; ramp.inputs['From Max'].default_value = 0.7
     ramp.inputs['To Min'].default_value = 0.12; ramp.inputs['To Max'].default_value = 0.34
-    if code.lower() in ('0x2301008', '0x2240c06'):   # velvet curtains: no plastic shine
+    if code.lower() in ('0x2301008', '0x2240c06', '0x2582418'):   # velvet curtains: no plastic shine
         ramp.inputs['To Min'].default_value = 0.95; ramp.inputs['To Max'].default_value = 1.0
         b.inputs['Specular IOR Level'].default_value = 0.05
     if code == '0':   # black jacket / hair: matte-ish, so the bright wall does not reflect as a white stripe
