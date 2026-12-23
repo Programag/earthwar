@@ -259,8 +259,8 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def do_GET(self):
         sciezka = self.path.split("?")[0]
-        if sciezka == "/people.onnx":
-            return self.plik(KATALOG / "people.onnx")
+        if sciezka in ("/people.onnx", "/people-nano.onnx"):
+            return self.plik(KATALOG / sciezka[1:])
         x = self.pamiec.daj(sciezka)
         if not x:
             return self.wyslij(404, b"", "text/plain")
