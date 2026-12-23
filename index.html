@@ -727,6 +727,11 @@ body{background:#000;color:#000;font:16px/1.35 "Helvetica Neue",Helvetica,Arial,
 .spin{width:36px;height:36px;margin:0 auto 12px;border:4px solid #666;border-top-color:#fff;border-radius:50%;animation:s 1s linear infinite}
 @keyframes s{to{transform:rotate(1turn)}}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:4s}}
+#pn{margin-left:auto;min-width:28px;padding:1px 7px;border-radius:12px;background:#000;color:#fff;font-size:13px;text-align:center}
+#pbar{display:flex;align-items:center;gap:8px;min-height:44px;padding-left:12px;border-top:2px solid #000;font-size:12px}
+#pst{flex:1}
+#pgo{min-height:44px;padding:0 12px;border:0;background:none;color:#000;font:inherit;text-decoration:underline;cursor:pointer}
+#view canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #warn{margin:0;padding:10px 12px;border-top:2px solid #000;background:#000;color:#fff;font-size:14px}
 @media (max-width:600px){.leaflet-control-zoom{display:none}}
 </style>
@@ -745,6 +750,8 @@ body{background:#000;color:#000;font:16px/1.35 "Helvetica Neue",Helvetica,Arial,
   <input id="q" type="search" placeholder="Szukaj miejsca, np. Hel" aria-label="Szukaj kamery" autocomplete="off">
   <ul id="hits"></ul>
   <label><input id="live" type="checkbox"> Tylko ciągłe wideo</label>
+  <label><input id="ppl" type="checkbox"> Tylko kamery z ludźmi <b id="pn">0</b></label>
+  <div id="pbar"><span id="pst"></span><button id="pgo" type="button">Wstrzymaj</button></div>
 </div>
 <script>
 /* @preserve
@@ -998,7 +1005,6 @@ const CAMS=[
 [54.51904,18.55067,"Gdynia, Skwer Kościuszki","v","https://api.streamway.io/v1/stream/9f323e90-fb33-4312-81ab-c05cafeb067c/manifest","LookCam"],
 [54.03213,21.72506,"Giżycko – Jezioro Kisajno","v","https://stream.mazury24.eu/mm_mikolajki4/index.m3u8","mazury24.eu"],
 [49.34365,20.06529,"Gliczarów Górny – Tatry","k","1761572568","Windy.com"],
-[50.29423,18.66552,"GLIWICE - widok na Rynek","v","https://api.streamway.io/v1/stream/ing_954c710c-b4ce-496d-8694-2200c139b3cf/manifest","LookCam"],
 [50.27139,18.67472,"Gliwice – Aeroclub 2","k","1383594004","Windy.com"],
 [50.2729,18.67249,"Gliwice – Aeroclub Gliwice Trynek","k","1597057717","Windy.com"],
 [50.27152,18.67721,"Gliwice – widok na południowy wschód","k","1694593034","Windy.com"],
@@ -2075,6 +2081,131 @@ const CAMS=[
 [50.46123,17.97457,"Żywocice – Gniazdo bocianie","v","https://cam.lokalna.net/hls/bociany_zywocice/index.m3u8","ptaki-silesiana.pl"]
 ];
 </script>
+<script id="wk" type="text/plain">
+// Model people.onnx: YOLOX-s (Megvii, Apache-2.0) w kadrze 832x480, wagi zapisane w połowie dokładności. ONNX Runtime Web: MIT.
+// Wątek w tle: bierze jedną klatkę z kamery i szuka na niej sylwetek ludzi.
+// Obraz nie jest zapisywany ani nigdzie wysyłany; nie ma rozpoznawania twarzy ani tożsamości.
+const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/',W=832,H=480,MIN=.5;
+let net=null,busy=false;const wait=[];
+const cv=new OffscreenCanvas(W,H),cx=cv.getContext('2d',{willReadFrequently:true}),inp=new Float32Array(3*W*H);
+async function start(model,gpu){
+  importScripts(ORT+(gpu?'ort.webgpu.min.js':'ort.wasm.min.js'));
+  ort.env.wasm.wasmPaths=ORT;ort.env.wasm.numThreads=1;ort.env.logLevel='error';
+  const r=await fetch(model);if(!r.ok)throw Error('model '+r.status);
+  net=await ort.InferenceSession.create(await r.arrayBuffer(),{executionProviders:[gpu?'webgpu':'wasm']});
+  await find(new ImageData(16,9));
+}
+// Wykrywanie idzie po kolei; otwarty podgląd ma pierwszeństwo.
+function find(img,first){return new Promise((ok,no)=>{wait[first?'unshift':'push']({img,ok,no});pump()})}
+async function pump(){
+  if(busy)return;busy=true;
+  while(wait.length){const j=wait.shift();try{j.ok(await infer(j.img))}catch(e){j.no(e)}}
+  busy=false;
+}
+async function infer(img){
+  const w=img.displayWidth||img.width,h=img.displayHeight||img.height,k=Math.min(W/w,H/h);
+  cx.fillStyle='#727272';cx.fillRect(0,0,W,H);
+  if(img instanceof ImageData)cx.putImageData(img,0,0);else{cx.drawImage(img,0,0,w*k,h*k);img.close()}
+  const d=cx.getImageData(0,0,W,H).data,n=W*H;
+  for(let i=0,p=0;i<n;i++,p+=4){inp[i]=d[p+2];inp[n+i]=d[p+1];inp[2*n+i]=d[p]}
+  const out=await net.run({images:new ort.Tensor('float32',inp,[1,3,H,W])}),y=out.output.data,c=[];let a=0;
+  for(const s of[8,16,32])for(let r=0;r<H/s;r++)for(let q=0;q<W/s;q++,a+=85){
+    const p=y[a+4]*y[a+5];if(p<MIN)continue;
+    const X=(y[a]+q)*s/k/w,Y=(y[a+1]+r)*s/k/h,B=Math.exp(y[a+2])*s/k/w/2,C=Math.exp(y[a+3])*s/k/h/2;
+    c.push([Math.max(0,X-B),Math.max(0,Y-C),Math.min(1,X+B),Math.min(1,Y+C),p]);
+  }
+  out.output.dispose?.();
+  const keep=[];for(const b of c.sort((a,b)=>b[4]-a[4]))if(keep.every(q=>iou(b,q)<.5))keep.push(b);
+  return keep;
+}
+const iou=(a,b)=>{const i=Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));return i/((a[2]-a[0])*(a[3]-a[1])+(b[2]-b[0])*(b[3]-b[1])-i)};
+
+let used=0;
+const get=async(u,sig)=>{const r=await fetch(u,{signal:sig});if(!r.ok)throw Error('http '+r.status);return r};
+async function photo(id,sig){
+  const u=/^\d+$/.test(id)?`https://imgproxy.windy.com/_/full/plain/current/${id}/original.jpg`:id;
+  const b=await(await get(u+(u.includes('?')?'&':'?')+'t='+Math.floor(Date.now()/60000),sig)).blob();used+=b.size;
+  return createImageBitmap(b);
+}
+async function stream(u,sig){
+  for(let depth=0;depth<8;depth++){
+    const r=await get(u,sig),t=await r.text(),L=t.split(/\r?\n/).map(s=>s.trim());u=r.url;
+    if(t.includes('#EXT-X-STREAM-INF')){
+      // najmniejszy wariant, na którym widać jeszcze sylwetki (od 720 linii), inaczej największy
+      const v=[];L.forEach((l,i)=>{if(l.startsWith('#EXT-X-STREAM-INF')){const n=L.slice(i+1).find(s=>s&&s[0]!=='#');if(n)v.push([+(l.match(/RESOLUTION=\d+x(\d+)/)||[0,0])[1],n])}});
+      v.sort((a,b)=>a[0]-b[0]);u=new URL((v.find(x=>x[0]>=720)||v[v.length-1])[1],u).href;continue;
+    }
+    if(/#EXT-X-KEY:METHOD=(?!NONE)/.test(t))throw Error('szyfrowany');
+    const s=L.filter(l=>l&&l[0]!=='#');if(!s.length){if(depth>4)throw Error('pusta lista');await new Promise(r=>setTimeout(r,2500));continue}
+    const map=(t.match(/#EXT-X-MAP:.*?URI="([^"]+)"/)||[])[1],seg=new URL(s[s.length-1],u).href;
+    return map?mp4(new URL(map,u).href,seg,sig):ts(seg,sig);
+  }
+  throw Error('lista');
+}
+// Czyta początek pliku, aż `need` zwróci wynik, i przerywa pobieranie.
+async function head(u,sig,need){
+  const r=(await get(u,sig)).body.getReader();let b=new Uint8Array(1<<18),n=0;
+  for(;;){const {done,value}=await r.read();
+    if(value){if(n+value.length>b.length){const c=new Uint8Array(Math.max(b.length*2,n+value.length));c.set(b.subarray(0,n));b=c}b.set(value,n);n+=value.length;used+=value.length}
+    const x=need(b.subarray(0,n),done);if(x){r.cancel().catch(()=>{});return x}
+    if(done||n>12e6){r.cancel().catch(()=>{});throw Error('brak klatki')}}
+}
+// Pierwsza pełna klatka H.264 z segmentu MPEG-TS.
+async function ts(u,sig){
+  let pmt=-1,vid=-1,pos=-1,on=false,pts='',parts=[];
+  const frame=()=>{const l=parts.reduce((a,p)=>a+p.length,0),d=new Uint8Array(l);let o=0;for(const p of parts){d.set(p,o);o+=p.length}
+    let sps=null,idr=false;for(let i=0;i+4<l;i++)if(!d[i]&&!d[i+1]&&d[i+2]===1){const t=d[i+3]&31;if(t===7)sps=d.subarray(i+4,i+7);if(t===5)idr=true;i+=3}
+    return sps&&idr?{d,codec:codec(sps)}:null};
+  const f=await head(u,sig,(b,end)=>{
+    if(pos<0){for(let i=0;i+376<b.length;i++)if(b[i]===71&&b[i+188]===71&&b[i+376]===71){pos=i;break}if(pos<0)return}
+    for(;pos+188<=b.length;pos+=188){
+      if(b[pos]!==71)throw Error('ts');
+      const pus=b[pos+1]&64,pid=(b[pos+1]&31)<<8|b[pos+2],af=b[pos+3]>>4&3;let o=pos+4;if(!(af&1))continue;if(af&2)o+=1+b[o];
+      const e=pos+188;if(o>=e)continue;
+      if(pid===0&&pus&&pmt<0){o+=1+b[o];const z=o+3+((b[o+1]&15)<<8|b[o+2])-4;for(let i=o+8;i+4<=z;i+=4)if(b[i]<<8|b[i+1]){pmt=(b[i+2]&31)<<8|b[i+3];break}}
+      else if(pid===pmt&&pus&&vid<0){o+=1+b[o];const z=o+3+((b[o+1]&15)<<8|b[o+2])-4;let i=o+12+((b[o+10]&15)<<8|b[o+11]);
+        for(;i+5<=z;i+=5+((b[i+3]&15)<<8|b[i+4]))if(b[i]===27){vid=(b[i+1]&31)<<8|b[i+2];break}
+        if(vid<0)throw Error('kodek')}
+      else if(pid===vid){
+        if(pus){ // jedna klatka bywa podzielona na kilka części z tym samym znacznikiem czasu
+          const n=b[o+7]&128?b.slice(o+9,o+14).join():'';if(on&&n!==pts){const x=frame();if(x)return x;parts=[]}pts=n;on=true;o+=9+b[o+8]}
+        if(on&&o<e)parts.push(b.slice(o,e))}
+    }
+    if(end&&on)return frame();
+  });
+  return decode(f.codec,f.d);
+}
+const codec=s=>'avc1.'+[...s].map(x=>x.toString(16).padStart(2,'0')).join('');
+const tag=(b,s,i=0)=>{const c=[...s].map(x=>x.charCodeAt(0));for(;i+4<=b.length;i++)if(b[i]===c[0]&&b[i+1]===c[1]&&b[i+2]===c[2]&&b[i+3]===c[3])return i;return -1};
+const u32=(b,i)=>(b[i]<<24|b[i+1]<<16|b[i+2]<<8|b[i+3])>>>0;
+// Pierwsza klatka z segmentu MP4.
+async function mp4(init,u,sig){
+  const h=new Uint8Array(await(await get(init,sig)).arrayBuffer()),a=tag(h,'avcC');used+=h.length;if(a<0)throw Error('kodek');
+  const desc=h.slice(a+4,a-4+u32(h,a-4));
+  const d=await head(u,sig,b=>{
+    const m=tag(b,'moof');if(m<0||b.length<m-4+u32(b,m-4)+8)return;
+    const t=tag(b,'trun',m),f=u32(b,t+4)&0xffffff;let o=t+12,off=0;
+    if(f&1){off=u32(b,o);o+=4}if(f&4)o+=4;if(f&0x100)o+=4;
+    let size;if(f&0x200)size=u32(b,o);else{const q=tag(b,'tfhd',m),g=u32(b,q+4)&0xffffff;size=u32(b,q+12+(g&1?8:0)+(g&2?4:0)+(g&8?4:0))}
+    const s=m-4+off;if(b.length>=s+size)return b.slice(s,s+size);
+  });
+  return decode(codec(desc.subarray(1,4)),d,desc);
+}
+function decode(codec,data,description){
+  return new Promise((ok,no)=>{let got=null;
+    const d=new VideoDecoder({output:f=>{if(got)f.close();else got=f},error:no});
+    d.configure({codec,description,optimizeForLatency:true});d.decode(new EncodedVideoChunk({type:'key',timestamp:0,data}));
+    d.flush().then(()=>{d.close();got?ok(got):no(Error('brak klatki'))},no)});
+}
+onmessage=async({data:m})=>{
+  if(m.model){try{await start(m.model,m.gpu);postMessage({up:true})}catch(e){postMessage({up:false,err:String(e)})}setInterval(()=>postMessage({tick:1}),1000);return}
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
+  try{const img=m.img||await(m.kind==='v'?stream(m.url,c.signal):photo(m.url,c.signal));clearTimeout(t);postMessage({id:m.id,boxes:await find(img,!!m.img),used})}
+  catch(e){postMessage({id:m.id,err:String(e),used})}
+  clearTimeout(t);used=0;
+};
+
+</script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -2086,7 +2217,7 @@ const still={interactive:false};
 L.polygon([[[-80,-200],[-80,200],[85,200],[85,-200]],PL.o],{...still,stroke:false,fillColor:'#000',fillOpacity:1}).addTo(map);
 L.polyline(PL.i,{...still,color:'#000',weight:1,opacity:.45}).addTo(map);
 const poland=L.latLngBounds(PL.o);
-const fit=()=>map.fitBounds(poland,innerWidth>900?{paddingTopLeft:[200,16],paddingBottomRight:[16,16]}:{paddingTopLeft:[8,170],paddingBottomRight:[8,30]});
+const fit=()=>map.fitBounds(poland,innerWidth>900?{paddingTopLeft:[200,16],paddingBottomRight:[16,16]}:{paddingTopLeft:[8,280],paddingBottomRight:[8,30]});
 fit();
 
 const full=L.divIcon({className:'pin',iconSize:[22,30],iconAnchor:[11,29],html:'<svg width="22" height="30" viewBox="0 0 22 30"><path d="M11 29C11 29 21 17.5 21 11A10 10 0 1 0 1 11C1 17.5 11 29 11 29Z" fill="#000" stroke="#fff" stroke-width="1.8"/><circle cx="11" cy="11" r="4" fill="#fff"/></svg>'});
@@ -2094,8 +2225,10 @@ const group=L.markerClusterGroup({maxClusterRadius:z=>z<8?46:z<12?36:24,showCove
   iconCreateFunction:c=>{const n=c.getChildCount(),s=n<10?28:n<100?34:42;return L.divIcon({className:'',html:`<div class="cl" style="width:${s}px;height:${s}px">${n}</div>`,iconSize:[s,s]})}});
 const marks=CAMS.map(c=>{const m=L.marker([c[0],c[1]],{icon:full,alt:c[2]});m.cam=c;m.on('click',()=>open(m));return m});
 map.addLayer(group);
-const show=()=>{close();const l=$('live').checked,v=marks.filter(m=>(!l||!'kj'.includes(m.cam[3]))&&!(noWeb&&m.cam[3]==='y'));group.clearLayers();group.addLayers(v);
-  $('cnt').textContent=v.length.toLocaleString('pl-PL')+' kamer z podglądem. Kliknij pinezkę.'};
+const wanted=()=>marks.filter(m=>m===cur&&$('ppl').checked&&m.boxes||(!$('live').checked||!'kj'.includes(m.cam[3]))&&(!$('ppl').checked||m.boxes?.length)&&!(noWeb&&m.cam[3]==='y'));
+const forms=n=>{const p=new Intl.PluralRules('pl').select(n);return n.toLocaleString('pl-PL')+(p==='one'?' kamera':p==='few'?' kamery':' kamer')};
+const count=n=>$('cnt').textContent=forms(n)+($('ppl').checked?', gdzie teraz widać ludzi.':' z podglądem. Kliknij pinezkę.');
+const show=()=>{close();const v=wanted();group.clearLayers();group.addLayers(v);count(v.length)};
 
 // Otwarta z dysku strona nie ma adresu www, a YouTube odmawia wtedy obrazu.
 const noWeb=!/^https?:$/.test(location.protocol)||self.origin==='null';
@@ -2112,7 +2245,7 @@ function open(m){
   const d=msg('');const q=document.createElement('div'),o=document.createElement('div'),z=document.createElement('div');
   o.className='spin';z.textContent='Łączę z kamerą…';q.append(o,z);d.append(q);v.append(d);
   slow=setTimeout(()=>{z.textContent='Kamera odpowiada wolniej niż zwykle. Możesz poczekać albo wybrać inną.'},8000);
-  const ready=(el,w,h)=>{if(cur!==m)return;clearTimeout(slow);el.classList.add('ok');d.remove();if(w&&h){ratio=h/w;place()}};
+  const ready=(el,w,h)=>{if(cur!==m)return;clearTimeout(slow);el.classList.add('ok');d.remove();if(w&&h){ratio=h/w;place()}frames(m,el)};
   const fail=()=>{if(cur!==m)return;clearTimeout(slow);if(stop){stop();stop=null}v.replaceChildren(msg('Ta kamera chwilowo nie nadaje obrazu.'))};
   ({v:video,k:photo,j:photo,y:youtube})[kind](v,url,name,ready,fail);
   m.getElement()?.classList.add('on');
@@ -2136,8 +2269,8 @@ function video(v,url,name,ready,fail){
 }
 // Aktualne zdjęcie, pobierane ponownie co minutę.
 function photo(v,id,name,ready,fail){
-  const e=document.createElement('img');e.alt='Aktualny obraz: '+name;let first=true;
-  const load=()=>{const n=new Image();n.onload=()=>{e.src=n.src;if(first){first=false;ready(e,n.naturalWidth,n.naturalHeight)}};n.onerror=()=>{if(first)fail()};
+  const e=document.createElement('img');e.alt='Aktualny obraz: '+name;let first=true;const open=/^\d+$/.test(id)||OPEN.test(id);if(open)e.crossOrigin='anonymous';
+  const load=()=>{const n=new Image();if(open)n.crossOrigin='anonymous';n.onload=()=>{e.src=n.src;if(first){first=false;ready(e,n.naturalWidth,n.naturalHeight)}};n.onerror=()=>{if(first)fail()};
     const u=/^\d+$/.test(id)?`https://imgproxy.windy.com/_/full/plain/current/${id}/original.jpg`:id;
     n.src=u+(u.includes('?')?'&':'?')+'t='+Math.floor(Date.now()/60000)};
   v.append(e);load();const t=setInterval(load,60000);stop=()=>clearInterval(t);
@@ -2188,8 +2321,88 @@ $('q').oninput=()=>{
   for(const m of r){const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.textContent=m.cam[2];
     b.onclick=()=>{u.replaceChildren();$('q').value='';map.setView(m.cam.slice(0,2),14,{animate:false});group.zoomToShowLayer(m,()=>open(m))};li.append(b);u.append(li)}
 };
-$('live').onchange=show;
+$('live').onchange=$('ppl').onchange=show;
 show();
+// Szukanie ludzi: wątki w tle sprawdzają kamery po kolei, filtr i licznik zmieniają się na bieżąco.
+const OPEN=/ipcamlive\.com|nartsport\.pl|wizjer\.pl/; // zdjęcia spoza Windy, których treść wolno odczytać stronie
+const canSee=m=>m.cam[3]==='v'?'VideoDecoder' in self:m.cam[3]==='k'||m.cam[3]==='j'&&OPEN.test(m.cam[4]);
+const watch=marks.filter(canSee).sort(()=>Math.random()-.5);
+watch.forEach(m=>{m.last=0;m.gap=1;m.boxes=[];m.still=[]});
+const jobs=new Map(),team=[];let jid=0,run=false,ready=false,seen=0,mb=0,soon=0,why='';
+const over=(a,b)=>{const i=Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));return i/((a[2]-a[0])*(a[3]-a[1])+(b[2]-b[0])*(b[3]-b[1])-i)};
+// Sylwetka, która od 10 minut tkwi w tym samym miejscu, to plakat, pomnik albo bałwan, a nie człowiek.
+const moving=(m,b)=>!m.still.some(s=>s.n>5&&Date.now()-s.t>6e5&&over(s.b,b)>.8);
+function result(m,r){
+  if(!m.last)seen++;
+  m.last=Date.now();mb+=(r.used||0)/1e6;
+  if(r.err){m.boxes=[];m.gap=6e5}
+  else{
+    for(const s of m.still){const b=r.boxes.find(b=>over(s.b,b)>.8);if(b){s.n++;s.b=b}else s.n--}
+    m.still=m.still.filter(s=>s.n>0);
+    for(const b of r.boxes)if(!m.still.some(s=>over(s.b,b)>.8))m.still.push({b,n:1,t:Date.now()});
+    m.boxes=r.boxes.filter(b=>moving(m,b));
+    m.gap=m.cam[3]==='v'?(m.boxes.length?12e4:6e5):6e5;
+  }
+  if(!soon)soon=setTimeout(()=>{soon=0;fresh()},700);
+}
+function fresh(){
+  $('pn').textContent=watch.filter(m=>m.boxes.length).length;
+  $('pst').textContent=why||(!run?'Szukanie ludzi jest wstrzymane.':!ready?'Uruchamiam szukanie ludzi…':seen<watch.length?`Szukam ludzi: ${seen} z ${watch.length} kamer`:`Pilnuję ${watch.length} kamer`)+(mb>1?` · ${mb<1e3?Math.round(mb)+' MB':(mb/1e3).toFixed(1).replace('.',',')+' GB'}`:'');
+  $('pgo').textContent=run?'Wstrzymaj':'Wznów';$('pgo').hidden=!!why;
+  if(!$('ppl').checked)return;
+  const want=new Set(wanted()),add=[...want].filter(m=>!group.hasLayer(m)),del=group.getLayers().filter(m=>!want.has(m)&&m!==cur);
+  if(del.length)group.removeLayers(del);if(add.length)group.addLayers(add);
+  if(cur)cur.getElement()?.classList.add('on');
+  count(want.size);
+}
+function next(){
+  if(!run||!ready)return;const now=Date.now();
+  for(const w of team){if(!w.up)continue;
+    while(w.n<w.max){
+      let m=null,best=1;for(const c of watch){if(c.busy)continue;const s=c.last?(now-c.last)/c.gap:3;if(s>=best&&(!m||s>best)){best=s;m=c}}
+      if(!m)return;
+      m.busy=true;w.n++;const id=++jid;jobs.set(id,r=>{m.busy=false;w.n--;result(m,r)});w.postMessage({id,kind:m.cam[3],url:m.cam[4]});
+    }}
+}
+function hire(gpu,max){
+  const w=new Worker(URL.createObjectURL(new Blob([$('wk').textContent],{type:'text/javascript'})));w.n=0;w.max=max;w.gpu=gpu;team.push(w);
+  w.onmessage=({data:r})=>{
+    if(r.tick)return next();
+    if('up' in r){if(r.up){w.up=ready=true;fresh();next()}
+      else{console.warn('Szukanie ludzi:',r.err);w.terminate();team.splice(team.indexOf(w),1);if(gpu)crew(false);else if(!team.length){why=/model|fetch/.test(r.err)?'Nie udało się pobrać modelu do szukania ludzi. Odśwież stronę.':'Ta przeglądarka nie potrafi szukać ludzi na kamerach.';fresh()}}return}
+    const f=jobs.get(r.id);jobs.delete(r.id);f(r);next()};
+  w.onerror=()=>w.onmessage({data:{up:false,err:'wątek'}});
+  w.postMessage({model:new URL('people.onnx',location.href).href,gpu});
+}
+// Karta graficzna: jeden szybki wątek. Bez niej kilka wątków na procesorze.
+function crew(gpu){if(gpu)hire(true,12);else for(let i=Math.max(1,Math.min(3,(navigator.hardwareConcurrency||2)>>1));i--;)hire(false,3)}
+async function go(on){
+  run=on;fresh();if(!on)return;
+  if(!team.length){let a=null;try{a=await navigator.gpu?.requestAdapter()}catch{}if(!team.length)crew(!!a&&!a.info?.isFallbackAdapter)}
+  next();
+}
+// Kwadraty na otwartym podglądzie, gdy włączony jest filtr z ludźmi.
+function frames(m,el){
+  if(!canSee(m))return;
+  const c=document.createElement('canvas');c.className='ok';$('view').append(c);
+  const loop=async()=>{
+    if(cur!==m||!c.isConnected)return;
+    const again=()=>setTimeout(loop,m.cam[3]==='v'?250:6e4),w=team.find(w=>w.up);
+    if(!$('ppl').checked||!w||!run||document.hidden){c.width=c.width;return setTimeout(loop,500)}
+    let img;try{img=await createImageBitmap(el,{resizeWidth:832,resizeQuality:'medium'})}catch{return again()}
+    const id=++jid;jobs.set(id,r=>{
+      if(cur!==m)return;c.width=c.clientWidth*devicePixelRatio;c.height=c.clientHeight*devicePixelRatio;
+      const g=c.getContext('2d'),d=devicePixelRatio;
+      for(const b of(r.boxes||[]).filter(b=>moving(m,b))){const q=[b[0]*c.width,b[1]*c.height,(b[2]-b[0])*c.width,(b[3]-b[1])*c.height];
+        g.strokeStyle='#000';g.lineWidth=4*d;g.strokeRect(...q);g.strokeStyle='#fff';g.lineWidth=2*d;g.strokeRect(...q)}
+      again()});
+    w.postMessage({id,img},[img]);
+  };loop();
+}
+$('pgo').onclick=()=>go(!run);
+
+if(noWeb){why='Szukanie ludzi działa tylko po otwarciu mapy z adresu www.';fresh()}
+else go(navigator.connection?.type!=='cellular'&&!navigator.connection?.saveData);
 }
 </script>
 </body>
