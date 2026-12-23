@@ -134,10 +134,35 @@ DINER = [dict(hair='3901.dat', hairC=BLACK, head='3626bp01.dat', torso='973p18.d
          dict(hair='40251.dat', hairC=BLACK, head='3626cp8s.dat', torso='973pbj.dat', torsoC=DRED, legC=DRED)]
 
 
-PAN_PX = 430.0
-def PAN(n):
-    """how far (px, 944-wide frame) the background has slid right because the real camera also panned left"""
-    a = min(1.0, max(0.0, (n - 100) / 50.0)); return PAN_PX * a * a * (3 - 2 * a)
+# The real camera turned: the background moves across the frame exactly as much as the woman does.
+# Measured: her eyes' x in the reference (smoothed), relative to frame 80; after frame 160 the move is over.
+def _pan_curve():
+    from scipy.ndimage import gaussian_filter1d
+    tr = json.load(open(os.path.join(MATCH, 'track23.json')))['woman']
+    ks = sorted(int(k) for k, v in tr.items() if v and 49 <= int(k) <= 162)
+    xs = np.interp(np.arange(49, 163), ks, [np.mean([p[0] for p in tr[str(k)]]) for k in ks])
+    xs = gaussian_filter1d(xs, 3, mode='nearest')
+    d = xs - xs[80 - 49]
+    d[:96 - 49] = 0.0                                     # the camera stands still until frame ~95
+    d = np.maximum.accumulate(np.maximum(d, 0))           # it only ever turns one way
+    return d
+_PC = _pan_curve()
+def SHIFT(n):
+    """how far (px, 944-wide frame) the background has moved right since frame 80"""
+    if n < 49: return 0.0
+    return float(_PC[min(n, 162) - 49])
+FY = (530 / 2) / math.tan(math.radians(S23['fov']) / 2)
+def PARALLAX(n, Z=331.0):
+    """how far a far point moves (px) only because my camera translates (frame 80 -> n)"""
+    c0, c = np.array(F23[80]['cam']), np.array(F23[min(max(n, 49), 247)]['cam'])
+    return float(-(c[0] - c0[0]) * FY / (Z - c[2]))
+S_FIN = SHIFT(247); P_FIN = PARALLAX(247)
+def BGPAN(n):
+    """extra slide for the background lights (they are placed as seen at the end of the move)"""
+    return (SHIFT(n) - S_FIN) - (PARALLAX(n) - P_FIN)
+# lit golden wall / dark wood boundary: just right of the woman's hair at frame 80 (x = 352 px in the reference)
+_c80 = np.array(F23[80]['cam'])
+GOLD_EDGE = float(_c80[0] + (352 - 472) * (331 - _c80[2]) / FY - BGPAN(80) * (331 - _c80[2]) / FY)
 
 def lobby(n=999):
     L = []
@@ -146,12 +171,12 @@ def lobby(n=999):
     # the real camera also panned left, so the background slides right faster than a translating camera shows:
     # place the curtains where the reference shows them (image x of their centre, 944 px frame)
     def pan_u(u0):
-        return u0 + PAN(n)
+        return u0 + SHIFT(n)
     def at_u(u, Z):
         c = np.array(F23[min(max(n, 49), 247)]['cam']); fy = (530 / 2) / math.tan(math.radians(S23['fov']) / 2)
         return float(c[0] + (u - 472) * (Z - c[2]) / fy)
     if n >= 49:
-        L.append(line('0x2301008', T(at_u(pan_u(575), 150), -250, 150) @ M([0, 0, 0, 0.9, 0, 0, 0, 1, 0, 0, 0, 1]), 'xcurtain.dat'))
+        L.append(line('0x2301008', T(at_u(pan_u(420), 150), -250, 150) @ M([0, 0, 0, 0.9, 0, 0, 0, 1, 0, 0, 0, 1]), 'xcurtain.dat'))
         L.append(line('0x2240c06', T(at_u(pan_u(860), 220), -250, 220) @ M([0, 0, 0, 2.4, 0, 0, 0, 1, 0, 0, 0, 1]), 'xcurtain.dat'))
     # a guest standing behind the woman's left shoulder (out of focus in the reference)
     L += [l for l in minifig(standing(18, 20, 110, 15), dict(hair='3901.dat', hairC=BLACK, head='3626bp01.dat', torso='973p18.dat',
@@ -246,8 +271,8 @@ EMISSIVE = [
     dict(pos=[-575, -80, 340], size=[600, 560, 4], color='#fff3e2', intensity=2.0),      # shot-1 window
     # lobby (positions as seen at the end of the camera move; they slide with the pan, nothing fades on or off):
     # lit golden wall on the left, dark wood on the right, warm lamps on the golden wall
-    dict(pos=[-356, -120, 331], size=[1200, 800, 4], color='#b07a2c', intensity=0.85, shots=[2, 3, 4], pan=True),
-    dict(pos=[844, -120, 331], size=[1200, 800, 4], color='#2c160a', intensity=1.0, shots=[2, 3, 4], pan=True),
+    dict(pos=[GOLD_EDGE - 600, -120, 331], size=[1200, 800, 4], color='#b07a2c', intensity=0.85, shots=[2, 3, 4], pan=True),
+    dict(pos=[GOLD_EDGE + 600, -120, 331], size=[1200, 800, 4], color='#2c160a', intensity=1.0, shots=[2, 3, 4], pan=True),
     dict(pos=[183, -148, 300], size=[88, 183, 4], color='#ffc98a', intensity=0.55, shots=[2, 3, 4], pan=True),
     dict(pos=[330, -171, 300], size=[60, 110, 4], color='#ffc480', intensity=0.45, shots=[2, 3, 4], pan=True),
     dict(pos=[260, -60, 300], size=[40, 90, 4], color='#ffbf78', intensity=0.35, shots=[2, 3, 4], pan=True),
@@ -263,7 +288,7 @@ if __name__ == '__main__':
             f.write('\n'.join([f'0 Klatka {n} (odpowiada klatce {n} oryginalu)', f'0 Name: {name}', ''] + L) + '\n')
         shot = 1 if n < 49 else (2 if n < 128 else (3 if n < 168 else 4))
         frames.append(dict(ldr=f'film3/ldr/{name}', cam=cam, dof=dof, n=n, shot=shot,
-                           exposure=1.0 if shot == 1 else 0.9, bgpan=(PAN(n) - PAN_PX) if n >= 49 else 0.0))
+                           exposure=1.0 if shot == 1 else 0.9, bgpan=BGPAN(n) if n >= 49 else 0.0))
     job = dict(w=W, h=H, exposure=1.0, ev=1.4, worldScale=0.6, spotScale=1.6, cocFrac=0.065, envIntensity=0.3, roughness=0.22, depthFar=2000, background='#1b0e07', edges=False, lights=LIGHTS, emissive=EMISSIVE,
                frames=frames)
     json.dump(job, open(os.path.join(OUT, 'job.json'), 'w'))

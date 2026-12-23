@@ -54,8 +54,10 @@ Pozycje postaci są dopasowane do **obrysów wyciętych z oryginału**, klatka p
    a ramię ma tylko taki zakres ruchu, jaki ma figurka. Gdy dłoni nie widać w oryginale, ręka zostaje opuszczona.
 8. Oficer ma ręce z dłońmi, opuszczone wzdłuż ciała, i jak w oryginale jest cały lekko przechylony w prawo
    (linia oczu ok. 4,6°, zmierzona w oryginale). Przechylony jest wokół szyi, więc głowa zostaje na obrysie.
-9. **Tło bez zmian światła:** w oryginale prawdziwa kamera także się obracała, więc całe tło (złota ściana,
-   ciemne drewno, lampy, kotary) przesuwa się razem w klatkach 100–150. Nic się nie rozjaśnia ani nie gaśnie w czasie.
+9. **Tło bez zmian światła:** w oryginale kamera się obraca, więc tło przesuwa się w kadrze dokładnie tyle co
+   kobieta (zmierzone: krawędź kotary i jej oczy przesuwają się o tyle samo pikseli). Całe tło (złota ściana,
+   ciemne drewno, lampy, kotary) przesuwa się więc razem, według zmierzonego ruchu kobiety w oryginale.
+   Krawędź kotary leży w tym samym miejscu co w oryginale (różnica do ~12 px). Nic się nie rozjaśnia ani nie gaśnie w czasie.
    Kotary są matowe i ciemne, a tylne światło nie trafia w mężczyznę przy kamerze, więc nie ma jasnych błysków.
 
 **Kontrola:** `porownanie_obrys.mp4` i `porownanie_obrys_klatki.jpg` pokazują mój film z nałożonym

@@ -116,8 +116,9 @@ def plastic(code):
     if code.lower() in ('0x2301008', '0x2240c06'):   # velvet curtains: no plastic shine
         ramp.inputs['To Min'].default_value = 0.95; ramp.inputs['To Max'].default_value = 1.0
         b.inputs['Specular IOR Level'].default_value = 0.05
-    if code == '0':   # black jacket / hair: satin, so close-up rim lights do not flash white
-        ramp.inputs['To Min'].default_value = 0.38; ramp.inputs['To Max'].default_value = 0.58
+    if code == '0':   # black jacket / hair: matte-ish, so the bright wall does not reflect as a white stripe
+        ramp.inputs['To Min'].default_value = 0.70; ramp.inputs['To Max'].default_value = 0.85
+        b.inputs['Specular IOR Level'].default_value = 0.25
     Lk.new(noise.outputs['Fac'], ramp.inputs['Value']); Lk.new(ramp.outputs['Result'], b.inputs['Roughness'])
     # slightly rounded moulded edges + micro surface relief
     bevel = N.new('ShaderNodeBevel'); bevel.inputs['Radius'].default_value = 0.22 * U; bevel.samples = 6
