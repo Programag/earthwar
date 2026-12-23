@@ -2080,6 +2080,8 @@ const CAMS=[
 [49.678,19.20235,"Żywiec, Juszczyna, ul. Widokowa","v","https://api.streamway.io/v1/stream/e351b647-85a0-4e1e-8194-d2ea0810083a/manifest","LookCam",1],
 [50.46123,17.97457,"Żywocice – Gniazdo bocianie","v","https://cam.lokalna.net/hls/bociany_zywocice/index.m3u8","ptaki-silesiana.pl"]
 ];
+// Numery kamer z listy CAMS, na których ludzie bywają , od najczęstszych: sprawdzane jako pierwsze
+const HOT=[572,703,1178,1280,284,381,431,492,699,751,1139,1150,1270,272,433,470,720,887,95,53,211,698,998,547,657,789,1210,104,172,358,960,1120,248,252,474,1285,473,735,1042,1158,435,533,642,711,752,764,897,436,807,1294,144,814,192,316,531,718,1194,1206,231,1049,242,380,538,579,715,898,309,337,587,1196,1213,1242,152,363,526,0,12,14,18,20,21,22,27,30,31,36,39,42,44,55,56,61,66,74,77,86,92,96,105,106,112,115,120,134,137,141,142,163,164,166,173,184,197,200,215,219,222,223,225,229,249,265,266,273,283,297,302,304,314,317,323,324,332,335,338,354,359,364,365,373,378,388,391,392,394,400,402,434,442,448,452,454,459,460,461,471,472,479,481,485,494,495,500,502,516,518,519,520,521,522,557,558,559,560,596,599,607,616,617,618,640,647,648,656,659,665,674,678,685,696,713,714,737,747,761,767,769,770,772,773,774,783,784,786,803,819,858,859,866,872,874,882,886,895,899,926,928,938,939,947,955,966,968,971,974,984,990,994,997,1000,1001,1002,1012,1013,1020,1021,1027,1029,1033,1034,1047,1050,1053,1057,1068,1073,1074,1075,1076,1080,1081,1098,1100,1101,1105,1110,1111,1129,1130,1131,1134,1142,1147,1169,1180,1201,1202,1205,1222,1230,1232,1235,1238,1249,1262,1268,1278,1284,1290,1295];
 </script>
 <script id="wk" type="text/plain">
 // Model people.onnx: YOLOX-s (Megvii, Apache-2.0) w kadrze 832x480, wagi zapisane w połowie dokładności. ONNX Runtime Web: MIT.
@@ -2326,7 +2328,17 @@ show();
 // Szukanie ludzi: wątki w tle sprawdzają kamery po kolei, filtr i licznik zmieniają się na bieżąco.
 const OPEN=/ipcamlive\.com|nartsport\.pl|wizjer\.pl/; // zdjęcia spoza Windy, których treść wolno odczytać stronie
 const canSee=m=>m.cam[3]==='v'?'VideoDecoder' in self:m.cam[3]==='k'||m.cam[3]==='j'&&OPEN.test(m.cam[4]);
-const watch=marks.filter(canSee).sort(()=>Math.random()-.5);
+// Najpierw kamery, na których ludzie bywają: znane z wcześniejszego sprawdzania i zapamiętane w tej przeglądarce.
+let known={};try{known=JSON.parse(localStorage.ludzie||'{}')}catch{}
+const hot=new Map(HOT.map((i,n)=>[CAMS[i][4],2-n/HOT.length]));
+const chance=m=>(known[m.cam[4]]?2:0)+(hot.get(m.cam[4])||Math.random());
+// Telefon sprawdza rzadziej, żeby oszczędzać internet i baterię.
+const phone=navigator.userAgentData?.mobile??(/Android|iPhone|iPad/.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent)),slowly=phone?3:1;
+const watch=marks.filter(canSee).map(m=>[chance(m),m]).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
+function remember(m){
+  const k=m.cam[4];if(!m.boxes.length||known[k]>Date.now()-36e5)return;
+  known[k]=Date.now();try{localStorage.ludzie=JSON.stringify(Object.fromEntries(Object.entries(known).sort((a,b)=>b[1]-a[1]).slice(0,300)))}catch{}
+}
 watch.forEach(m=>{m.last=0;m.gap=1;m.boxes=[];m.still=[]});
 let srv=null,lost=0; // odpowiedź serwera, jeśli mapa jest z niego otwarta: wtedy to on pilnuje kamer
 const jobs=new Map(),team=[];let jid=0,run=false,ready=false,seen=0,mb=0,soon=0,why='';
@@ -2336,13 +2348,13 @@ const moving=(m,b)=>!m.still.some(s=>s.n>5&&Date.now()-s.t>6e5&&over(s.b,b)>.8);
 function result(m,r){
   if(!m.last)seen++;
   m.last=Date.now();mb+=(r.used||0)/1e6;
-  if(r.err){m.boxes=[];m.gap=6e5}
+  if(r.err){m.boxes=[];m.gap=6e5*slowly}
   else{
     for(const s of m.still){const b=r.boxes.find(b=>over(s.b,b)>.8);if(b){s.n++;s.b=b}else s.n--}
     m.still=m.still.filter(s=>s.n>0);
     for(const b of r.boxes)if(!m.still.some(s=>over(s.b,b)>.8))m.still.push({b,n:1,t:Date.now()});
     m.boxes=r.boxes.filter(b=>moving(m,b));
-    m.gap=m.cam[3]==='v'?(m.boxes.length?12e4:6e5):6e5;
+    m.gap=(m.boxes.length&&m.cam[3]==='v'?12e4:6e5)*slowly;remember(m);
   }
   if(!soon)soon=setTimeout(()=>{soon=0;fresh()},700);
 }
@@ -2376,7 +2388,7 @@ function hire(gpu,max){
   w.postMessage({model:new URL('people.onnx',location.href).href,gpu});
 }
 // Karta graficzna: jeden szybki wątek. Bez niej kilka wątków na procesorze.
-function crew(gpu){if(gpu)hire(true,12);else for(let i=Math.max(1,Math.min(3,(navigator.hardwareConcurrency||2)>>1));i--;)hire(false,3)}
+function crew(gpu){if(gpu)hire(true,phone?6:12);else for(let i=Math.max(1,Math.min(3,(navigator.hardwareConcurrency||2)>>1));i--;)hire(false,3)}
 let asked=false;
 async function staff(){
   if(asked)return;asked=true;let a=null;try{a=await navigator.gpu?.requestAdapter()}catch{}
