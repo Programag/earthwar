@@ -4,6 +4,7 @@ Każda kamera daje po jednej klatce na obieg. Klatka zostaje tylko w pamięci na
 sprawdzenia: nic nie jest nagrywane, nie ma rozpoznawania twarzy ani tożsamości.
 """
 import gzip, hashlib, json, os, queue, random, re, subprocess, threading, time
+from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urljoin
@@ -64,14 +65,14 @@ def klatka(kam):
     url = adres(kam)
     opcje = ["-skip_frame", "nokey", "-live_start_index", "-1"] if kam[3] == "v" else []
     p = subprocess.run(
-        ["ffmpeg", "-v", "error", "-nostdin", "-threads", "1", "-protocol_whitelist", "http,https,tcp,tls,crypto",
+        ["ffmpeg", "-v", "error", "-nostdin", "-threads", "1", "-protocol_whitelist", "http,https,httpproxy,tcp,tls,crypto",
          "-rw_timeout", "12000000", "-user_agent", UA, *opcje, "-i", url, "-an", "-frames:v", "1",
          "-vf", f"scale={W}:{H}:force_original_aspect_ratio=decrease", "-pix_fmt", "rgb24",
          "-c:v", "ppm", "-f", "image2pipe", "-"],
         capture_output=True, timeout=30)
     m = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", p.stdout)
     if not m:
-        raise ValueError(p.stderr.decode("utf-8", "replace").strip()[-160:] or "brak klatki")
+        raise ValueError(" | ".join(p.stderr.decode("utf-8", "replace").split("\n")[:2])[:160] or "brak klatki")
     w, h = int(m[1]), int(m[2])
     return np.frombuffer(p.stdout, np.uint8, w * h * 3, m.end()).reshape(h, w, 3)
 
@@ -302,6 +303,9 @@ def dziennik(s):
         x = s.stan()
         print(f"{x['sprawdzone']}/{x['kamer']} sprawdzonych, {x['dziala']} działa, "
               f"{len(x['ludzie'])} z ludźmi, najstarszy wynik {x['wiek']} s", flush=True)
+        bledy = Counter(re.sub(r"https?://\S+|0x\w+", "…", k.blad)[:140] for k in s.kamery if k.ostatnio and not k.dziala)
+        for b, n in bledy.most_common(3):
+            print(f"  {n} x {b}", flush=True)
 
 
 def main():

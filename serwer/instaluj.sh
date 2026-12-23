@@ -61,11 +61,11 @@ U
 
 IP=$(curl -4fsS -m 15 https://checkip.amazonaws.com || curl -4fsS -m 15 https://api.ipify.org)
 [[ "$IP" =~ ^[0-9]+(\.[0-9]+){3}$ ]] || { echo "Nie udało się ustalić adresu IP."; exit 1; }
-ADRES=${1:-${IP//./-}.sslip.io}
+ADRES=${1:-https://${IP//./-}.sslip.io}
 printf '%s {\n\treverse_proxy 127.0.0.1:8080\n}\n' "$ADRES" > /etc/caddy/Caddyfile
 
 systemctl daemon-reload
 systemctl enable --now mapa mapa-aktualizacja.timer caddy
 systemctl restart mapa
 systemctl reload-or-restart caddy
-echo "Gotowe: https://$ADRES"
+echo "Gotowe: $ADRES"
