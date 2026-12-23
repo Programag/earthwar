@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Kamery w Polsce</title>
+<link rel="preconnect" href="https://webcams.windy.com">
+<link rel="preconnect" href="https://imgproxy.windy.com">
+<link rel="preconnect" href="https://lookcam.com">
+<link rel="preconnect" href="https://api.lookcam.com" crossorigin>
+<link rel="preconnect" href="https://api.streamway.io" crossorigin>
 <style>
 /* required styles */
 
@@ -698,7 +703,7 @@ body{background:#000;color:#000;font:16px/1.35 "Helvetica Neue",Helvetica,Arial,
 :focus-visible{outline:3px solid #000;outline-offset:2px;box-shadow:0 0 0 3px #fff}
 #bar{position:absolute;z-index:1100;top:12px;left:12px;width:min(320px,calc(100vw - 24px));background:#fff;border:2px solid #000}
 #bar h1{margin:0;padding:10px 12px 0;font-size:20px;line-height:1.1}
-#bar p{margin:2px 12px 8px;font-size:14px}
+#bar #cnt{margin:2px 12px 8px;font-size:14px}
 #q{display:block;width:100%;height:44px;border:0;border-top:2px solid #000;padding:0 12px;font:inherit;border-radius:0;background:#fff;color:#000}
 #bar label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-top:2px solid #000;font-size:14px;cursor:pointer}
 #bar input[type=checkbox]{width:18px;height:18px;accent-color:#000}
@@ -719,6 +724,10 @@ body{background:#000;color:#000;font:16px/1.35 "Helvetica Neue",Helvetica,Arial,
 #view{position:relative;flex:1;min-height:0;background:#000;color:#fff;overflow:hidden}
 #view .msg{position:absolute;inset:0;display:grid;place-items:center;padding:20px;text-align:center;font-size:14px}
 #view iframe{position:absolute;border:0}
+.spin{width:36px;height:36px;margin:0 auto 12px;border:4px solid #666;border-top-color:#fff;border-radius:50%;animation:s 1s linear infinite}
+@keyframes s{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:4s}}
+#warn{margin:0;padding:10px 12px;border-top:2px solid #000;background:#000;color:#fff;font-size:14px}
 #box footer{padding:5px 10px 6px;font-size:13px}
 @media (max-width:600px){.leaflet-control-zoom{display:none}}
 </style>
@@ -734,6 +743,7 @@ body{background:#000;color:#000;font:16px/1.35 "Helvetica Neue",Helvetica,Arial,
 <div id="bar">
   <h1>Kamery w Polsce</h1>
   <p id="cnt"></p>
+  <p id="warn" hidden></p>
   <input id="q" type="search" placeholder="Szukaj miejsca, np. Hel" aria-label="Szukaj kamery" autocomplete="off">
   <ul id="hits"></ul>
   <label><input id="live" type="checkbox"> Tylko ciągłe wideo</label>
@@ -843,7 +853,6 @@ const CAMS=[
 [50.29756,16.64993,"Bystrzyca Kłodzka – Panorama","p","https://streaming.airmax.pl/bystrzyca_panorama/embed.html","parafia.bystrzyca.eu"],
 [50.35238,19.07536,"Będzin, Grodziec – Panorama","k","https://webcams.windy.com/webcams/public/embed/player/1622023220/day","Windy.com"],
 [53.57245,18.00963,"Cekcyn – Bory Tucholskie (LiveStream…","k","https://webcams.windy.com/webcams/public/embed/player/1793886301/day","Windy.com"],
-[49.3569,20.0994,"Chairlift Slope, Rusiń-Ski","p","https://www.youtube.com/embed/uKmolahbyAo?autoplay=1&mute=1","YouTube"],
 [53.73641,17.50872,"Charzykowy – Jezioro Charzykowskie","k","https://webcams.windy.com/webcams/public/embed/player/1733317818/day","Windy.com"],
 [54.75952,18.50514,"Chałupy – Molo","k","https://webcams.windy.com/webcams/public/embed/player/1590784331/day","Windy.com"],
 [54.76255,18.49478,"Chałupy – Plaża","p","https://lookcam.com/embed/chalupy-kemping-solar-easy-surf-plaza","LookCam"],
@@ -905,7 +914,6 @@ const CAMS=[
 [54.43786,16.37488,"Darłowo – Darłówko - Plaża","p","https://lookcam.com/embed/darlowo-darlowko-plaza","LookCam"],
 [54.44037,16.37773,"Darłowo – Zbiór kamer","p","https://player.webcamera.pl/darlowo_cam_1c6a5d","darlowo.pl"],
 [53.53541,17.23507,"Debrzno – Ulica Kościuszki","p","https://webcams.windy.com/webcams/stream/1636196070","Windy.com"],
-[51.65851,17.82615,"Divine Mercy Sanctuary, Ostrów Wielkopolski","p","https://www.youtube.com/embed/5euhnCftqVg?autoplay=1&mute=1","YouTube"],
 [51.26331,17.333,"Dobroszyce, Kościół pw. św. Jadwigi","p","https://lookcam.com/embed/dobroszyce-kosciol-pw-sw-jadwigi","LookCam"],
 [49.21361,20.04855,"Dolina Pięciu Stawów – Kuźnice","k","https://webcams.windy.com/webcams/public/embed/player/1327675358/day","Windy.com"],
 [49.21361,20.04857,"Dolina Pięciu Stawów – Przedni Staw","k","https://webcams.windy.com/webcams/public/embed/player/1498839060/day","Windy.com"],
@@ -947,7 +955,6 @@ const CAMS=[
 [49.83527,21.60928,"Frysztak, Kościół Narodzenia NMP","p","https://lookcam.com/embed/frysztak-kosciol-narodzenia-nmp","LookCam"],
 [51.34471,18.25756,"Galewice – Urząd Gminy","k","https://webcams.windy.com/webcams/public/embed/player/1479024625/day","Windy.com"],
 [51.49109,21.62574,"Garbatka-Letnisko – Skwer","k","https://webcams.windy.com/webcams/public/embed/player/1793886287/day","Windy.com"],
-[50.2699,18.8643,"Garden Lily Pond, Ruda Śląska","p","https://www.youtube.com/embed/OT0AJ9_AZv0?autoplay=1&mute=1","YouTube"],
 [54.34866,18.65284,"Gdańsk - widok na Długi Targ","k","https://webcams.windy.com/webcams/public/embed/player/1793891258/day","Windy.com"],
 [54.35349,18.66123,"Gdańsk - widok na Motławę","s","https://www.gdansk.pl/tv/Widok-na-kladke-przez-Motlawe,v,4133","gdansk.pl"],
 [54.4137,18.62448,"Gdańsk – Brzeźno","p","https://player.webcamera.pl/gdansk_cam_77aeaf","gdansk.pl"],
@@ -993,10 +1000,8 @@ const CAMS=[
 [52.73129,15.24065,"Gorzów Wielkopolski - widok na Katedrę","k","https://webcams.windy.com/webcams/public/embed/player/1793891272/day","Windy.com"],
 [52.72786,15.23553,"Gorzów Wielkopolski – Bulwar Zachodni","k","https://webcams.windy.com/webcams/public/embed/player/1761580827/day","Windy.com"],
 [52.74737,15.22985,"Gorzów Wielkopolski – Kościół","p","https://lookcam.com/embed/gorzow-wielkopolski-kosciol-najswietszego-serca-pana-jezusa","LookCam"],
-[51.556,22.5244,"GOSiR Beach, Lake Firlej","p","https://www.youtube.com/embed/tiheejfAIbg?autoplay=1&mute=1","YouTube"],
 [54.28644,22.29697,"Gołdap – Stok Narciarski - Piękna Góra","k","https://webcams.windy.com/webcams/public/embed/player/1793895507/day","Windy.com"],
 [53.64166,22.44479,"Grajewo – Centrum","k","https://webcams.windy.com/webcams/public/embed/player/1793886318/day","Windy.com"],
-[49.83813,20.96138,"Gromnik","p","https://webcams.windy.com/webcams/stream/1738860907","Windy.com"],
 [53.46717,18.72985,"Grudziądz – Rzeka Wisła","p","https://player.nadmorski24.pl/_camera?id=52&ad=true","nadmorski24.pl"],
 [53.46557,18.74608,"Grudziądz, Centrum Edukacji Ekologicznej","p","https://lookcam.com/embed/grudziadz-centrum-edukacji-ekologicznej","LookCam"],
 [49.60139,20.89874,"Grybow – Ptaszkowa centrum sportow zimowych","p","https://lookcam.com/embed/grybow-ptaszkowa-centrum-sportow-zimowych","LookCam"],
@@ -1007,7 +1012,6 @@ const CAMS=[
 [49.29295,19.94544,"Gubałówka – Gubalowki, Zakopane","k","https://webcams.windy.com/webcams/public/embed/player/1350084015/day","Windy.com"],
 [49.87935,21.86134,"Gwozdzianka – widok na północ","k","https://webcams.windy.com/webcams/public/embed/player/1504985190/day","Windy.com"],
 [51.5536,22.5083,"Gęsia Beach, Lake Firlej","p","https://www.youtube.com/embed/gGUzfNuTRJo?autoplay=1&mute=1","YouTube"],
-[51.6705,16.09371,"Głogów – Kolegiata","p","https://streaming.airmax.pl/glogowwnmpk/embed.html","airmax.pl"],
 [51.66373,16.09302,"Głogów – Panorama","k","https://webcams.windy.com/webcams/public/embed/player/1660457468/day","Windy.com"],
 [51.66463,16.0924,"Głogów – Stare Miasto","k","https://webcams.windy.com/webcams/public/embed/player/1793886326/day","Windy.com"],
 [51.66324,16.08853,"Głogów – Stare miasto","k","https://webcams.windy.com/webcams/public/embed/player/1793886325/day","Windy.com"],
@@ -1035,7 +1039,6 @@ const CAMS=[
 [52.7705,18.25917,"Inowrocław – Ulica Poznańska","p","https://webcams.windy.com/webcams/stream/1761581804","Windy.com"],
 [49.8149,20.5932,"Iwkowa – Centrum","p","https://lookcam.com/embed/iwkowa-panorama-centrum-18289","LookCam"],
 [49.81736,20.58944,"Iwkowa – Kosciol podwyzszenia krzyza swietego","p","https://lookcam.com/embed/iwkowa-kosciol-podwyzszenia-krzyza-swietego-32362","LookCam",1],
-[49.83531,20.5613,"Iwkowa – Wieża widokowa","p","https://streaming.km-net.pl/hls/Iwkowa_WiezaWidokowa1","km-net.pl"],
 [49.81983,20.58571,"Iwkowa, Kościół Podwyższenia Krzyża Świętego","p","https://lookcam.com/embed/iwkowa-kosciol-podwyzszenia-krzyza-swietego","LookCam"],
 [49.56275,21.79035,"Iwonicz-Zdrój – Iwonicz zdrój","k","https://webcams.windy.com/webcams/public/embed/player/1264852708/day","Windy.com"],
 [49.54695,21.77286,"Iwonicz-Zdrój – Lubatowa - Żabia Góra","k","https://webcams.windy.com/webcams/public/embed/player/1735821649/day","Windy.com"],
@@ -1063,7 +1066,6 @@ const CAMS=[
 [49.74693,21.47582,"Jasło – Rynek","p","https://lookcam.com/embed/jaslo-rynek","LookCam"],
 [49.74971,21.3372,"Jasło – Skołyszyn - Bociany","k","https://webcams.windy.com/webcams/public/embed/player/1681560986/day","Windy.com"],
 [51.05039,16.19324,"Jawor","p","https://lookcam.com/embed/jawor-panorama-miasta","LookCam",1],
-[51.05037,16.19314,"Jawor – Panorama","p","https://webcams.windy.com/webcams/stream/1761615022","Windy.com"],
 [51.05132,16.19347,"Jawor – Panorama","k","https://webcams.windy.com/webcams/public/embed/player/1544265566/day","Windy.com"],
 [50.2275,19.18472,"Jaworzno","k","https://webcams.windy.com/webcams/public/embed/player/1761615222/day","Windy.com"],
 [50.16525,19.23996,"Jaworzno – Jelen: Rzymskokatolicka Parafia…","k","https://webcams.windy.com/webcams/public/embed/player/1668172187/day","Windy.com"],
@@ -1271,7 +1273,6 @@ const CAMS=[
 [51.24465,22.56601,"Lublin – Hospicjum dobrego samarytanina kaplica","p","https://lookcam.com/embed/lublin-hospicjum-dobrego-samarytanina-kaplica","LookCam"],
 [51.24867,22.56015,"Lublin – Krakowskie Przedmieście","k","https://webcams.windy.com/webcams/public/embed/player/1514121085/day","Windy.com"],
 [51.2506,22.5701,"Lublin – Msze Święte na żywo przez Internet z…","p","https://www.youtube.com/embed/Yflvoh_wWoE?autoplay=1&mute=1","YouTube"],
-[51.2506,22.5701,"Lublin – Msze Święte na żywo przez internet z…","p","https://www.youtube.com/embed/NJ27d_t0mgQ?autoplay=1&mute=1","YouTube"],
 [51.2506,22.5701,"Lublin – Msze Święte na żywo przez Internet z…","p","https://www.youtube.com/embed/sdG809aB8cc?autoplay=1&mute=1","YouTube"],
 [51.31296,22.5685,"Lublin, Kościół pw. Matki Bożej Wspomożenia Wiernych","p","https://lookcam.com/embed/lublin-kosciol-pw-matki-bozej-wspomozenia-wiernych","LookCam"],
 [51.23914,22.37829,"Lublin, Kościół pw. Św. Krzyża","p","https://lookcam.com/embed/lublin-kosciol-pw-sw-krzyza","LookCam"],
@@ -1293,7 +1294,6 @@ const CAMS=[
 [54.03591,19.0266,"Malbork","k","https://webcams.windy.com/webcams/public/embed/player/1523300864/day","Windy.com"],
 [50.89848,20.73214,"Masłów Pierwszy – widok na południe","k","https://webcams.windy.com/webcams/public/embed/player/1668429516/day","Windy.com"],
 [50.90084,20.73015,"Masłów Pierwszy – widok na południowy wschód","k","https://webcams.windy.com/webcams/public/embed/player/1671000644/day","Windy.com"],
-[49.86955,20.77156,"Melsztyn – Zamek","p","https://streaming.km-net.pl/hls/Melsztyn_Zamek","km-net.pl"],
 [51.699,17.8521,"Michalkow – widok na wschód","k","https://webcams.windy.com/webcams/public/embed/player/1507472161/day","Windy.com"],
 [53.35343,14.91902,"Miedwiezyki – Family Windsurfing","k","https://webcams.windy.com/webcams/public/embed/player/1460879812/day","Windy.com"],
 [49.97775,19.04897,"Miedźna – Parafia - koło Pszczyny","k","https://webcams.windy.com/webcams/public/embed/player/1668172111/day","Windy.com"],
@@ -1305,7 +1305,6 @@ const CAMS=[
 [49.55907,19.0873,"Milówka, Rondo w centrum","p","https://lookcam.com/embed/milowka-rondo-w-centrum","LookCam",1],
 [50.97012,15.38315,"Mirsk – Panorama","p","https://streaming.airmax.pl/mirsk_6103/embed.html","airmax.pl"],
 [50.96992,15.38296,"Mirsk – Panorama I","p","https://streaming.airmax.pl/mirsk_d24b/embed.html","airmax.pl"],
-[50.97218,15.38579,"Mirsk – Ratusz","p","https://webcams.windy.com/webcams/stream/1663926244","Windy.com"],
 [49.77755,19.21304,"Międzybrodzie Żywieckie – Jezioro Międzybrodzkie I","k","https://webcams.windy.com/webcams/public/embed/player/1793886295/day","Windy.com"],
 [50.14828,16.66589,"Międzylesie – Rynek","p","https://streaming.airmax.pl/miedzylesie/embed.html","airmax.pl"],
 [53.93224,14.4451,"Międzyzdroje – Molo I","p","https://streaming.airmax.pl/apiconnect4_molo1/embed.html","miedzyzdroje.tv"],
@@ -1318,7 +1317,6 @@ const CAMS=[
 [49.20136,20.07116,"Morskie Oko – Zakopane Morskie oko, Brzegi","k","https://webcams.windy.com/webcams/public/embed/player/1327675515/day","Windy.com"],
 [53.35168,14.91545,"Morzyczyn – Miedwie","s","https://lantech.com.pl/_lantech/kamery_nowe.php?cam=morzyczyn2","lantech.com.pl"],
 [49.72522,21.10466,"Moszczenica, Urząd Gminy","p","https://lookcam.com/embed/moszczenica-urzad-gminy","LookCam",1],
-[50.44091,17.7679,"Moszna – Zamek Moszna","p","https://streaming.airmax.pl/moszna/embed.html","airmax.pl"],
 [49.13118,22.74527,"Muczne – Bukowe Berdo","k","https://webcams.windy.com/webcams/public/embed/player/1553082767/day","Windy.com"],
 [49.1309,22.74509,"Muczne – Trasa biegowa","p","https://player.bieszczady.live/kamera/muczne-trasy-biegowe","bieszczady.live"],
 [49.24422,20.00571,"Murowaniec – Zadni Granat - Żółta Turnia","k","https://webcams.windy.com/webcams/public/embed/player/1661027632/day","Windy.com"],
@@ -1341,7 +1339,6 @@ const CAMS=[
 [50.64194,17.62311,"Niemodlin – Zamek Niemodlin","p","https://lookcam.com/embed/niemodlin-ksiazecy-zamek","LookCam"],
 [52.83504,18.90228,"Nieszawa – Plac Kazimierza Jagiellończyka","p","https://player.webcamera.pl/nieszawa_cam_372be1","nieszawa.pl"],
 [50.41699,21.75016,"Nowa Dęba, Plac targowy","p","https://lookcam.com/embed/nowa-deba-plac-targowy","LookCam",1],
-[50.31977,22.34335,"Nowa Sarzyna – Plac 11 Listopada","p","https://www.youtube.com/embed/smyNAh9tTds?autoplay=1&mute=1","nowasarzyna.eu"],
 [50.86421,21.0915,"Nowa Słupia – Rynek","p","https://lookcam.com/embed/nowa-slupia-rynek","LookCam"],
 [51.19365,15.40099,"Nowogrodziec – Panorama","p","https://lookcam.com/embed/nowogrodziec-panorama-miasta","LookCam"],
 [54.32581,19.17688,"Nowy Dwór Gdański – Sztutowo, Przystań żeglarska","p","https://lookcam.com/embed/nowy-dwor-gdanski-sztutowo-przystan-zeglarska-ul-g","LookCam"],
@@ -1351,14 +1348,12 @@ const CAMS=[
 [54.13545,19.00802,"Nowy Staw – Rynek Kościuszki","k","https://webcams.windy.com/webcams/public/embed/player/1523300946/day","Windy.com"],
 [49.62177,20.69705,"Nowy Sącz","k","https://webcams.windy.com/webcams/public/embed/player/1523302757/day","Windy.com"],
 [49.73378,20.77395,"Nowy Sącz – Przydonica - Parafia Matki Bożej Różańcowej","p","https://lookcam.com/embed/nowy-sacz-przydonica-parafia-matki-bozej-rozancowe","LookCam"],
-[49.54046,20.40621,"Nowy Sącz – Zabrzeż - Kościół","p","https://www.youtube.com/embed/Yhs-DLSc1ng?autoplay=1&mute=1","YouTube"],
 [49.4674,20.0479,"Nowy Targ – Aeroklub","k","https://webcams.windy.com/webcams/public/embed/player/1383586808/day","Windy.com"],
 [49.50396,20.06606,"Nowy Targ – Długa Polana","p","https://lookcam.com/embed/nowy-targ-dluga-polana","LookCam"],
 [49.53941,20.04718,"Nowy Targ – Obidowa trasy biegowe","p","https://lookcam.com/embed/nowy-targ-obidowa-trasy-biegowe","LookCam"],
 [49.56508,20.25299,"Nowy Targ – Ochotnica Dolna - Wieże widokowe","p","https://lookcam.com/embed/nowy-targ-ochotnica-dolna-wieze-widokowe","LookCam"],
 [49.48196,20.0307,"Nowy Targ – Rynek","p","https://lookcam.com/embed/nowy-targ-rynek-panorama-miasta","LookCam"],
 [49.46468,20.05979,"Nowy Targ – Ul jana pawla ii bociany","p","https://lookcam.com/embed/nowy-targ-ul-jana-pawla-ii-bociany","LookCam"],
-[52.31763,16.12222,"Nowy Tomyśl – Rondo Osiedlowe","p","https://www.youtube.com/embed/ob3hi4a2RNM?autoplay=1&mute=1","YouTube"],
 [50.46838,17.30341,"Nysa","p","https://lookcam.com/embed/nysa-panorama-miasta","LookCam",1],
 [50.47452,17.33569,"Nysa – Rynek","p","https://streaming.airmax.pl/nysa_panorama/embed.html","airmax.pl"],
 [52.21147,20.98071,"Ochota – widok na południe","k","https://webcams.windy.com/webcams/public/embed/player/1568898345/day","Windy.com"],
@@ -1385,8 +1380,6 @@ const CAMS=[
 [50.95085,21.38866,"Ostrowiec Swietokrzyski – Parafia rzymskokatolicka pw sw kazimierza","p","https://lookcam.com/embed/ostrowiec-swietokrzyski-parafia-rzymskokatolicka-pw-sw-kazimierza","LookCam"],
 [50.94011,21.39017,"Ostrowiec Świętokrzyski","k","https://webcams.windy.com/webcams/public/embed/player/1793886358/day","Windy.com"],
 [53.07895,21.5715,"Ostrołęka, Sanktuarium św. Antoniego Padewskiego","p","https://lookcam.com/embed/ostroleka-sanktuarium-pw-sw-antoniego-padewskiego","LookCam",1],
-[51.41709,17.937,"Ostrzeszów – Panorama","p","https://streaming.airmax.pl/ostrzeszow_4/embed.html","airmax.pl"],
-[51.64906,17.81401,"Ostrów Wielkopolski Square","p","https://www.youtube.com/embed/ACS8lybLukI?autoplay=1&mute=1","YouTube"],
 [50.4654,17.1718,"Otmuchów – Kościół","p","https://streaming.airmax.pl/otmuchow3/embed.html","airmax.pl"],
 [50.46481,17.17145,"Otmuchów – Ołtarz","p","https://lookcam.com/embed/otmuchow-kosciol-pw-sw-mikolaja-i-sw-franciszka-ks","LookCam"],
 [50.46508,17.17283,"Otmuchów – Zamek","p","https://streaming.airmax.pl/otmuchow2/embed.html","airmax.pl"],
@@ -1401,11 +1394,9 @@ const CAMS=[
 [50.4632,17.00654,"Paczków – Panorama","p","https://streaming.airmax.pl/paczkowpanorama/embed.html","airmax.pl"],
 [50.46373,17.00615,"Paczków – Rynek","p","https://streaming.airmax.pl/paczkow/embed.html","airmax.pl"],
 [50.46042,16.99857,"Paczków – widok na północny wschód","k","https://webcams.windy.com/webcams/public/embed/player/1531834263/day","Windy.com"],
-[54.53739,16.54945,"Panorama Morska Resort","p","https://www.youtube.com/embed/OikmRJVKjmc?autoplay=1&mute=1","YouTube"],
 [50.10616,22.49511,"Parafia pw. św. Mateusza w Gniewczynie Łańcuckiej","p","https://player.webcamera.pl/okocam_cam_79ccd6","gniewczyna.przemyska.pl"],
 [49.92316,19.53838,"Parafia w Witanowicach","p","https://player.webcamera.pl/witanowice_cam_09d640","parafiawitanowice.pl"],
 [50.4419,16.24036,"Park Muzyczny, Kudowa-Zdrój","p","https://www.youtube.com/embed/rPmqHhB9VRw?autoplay=1&mute=1","YouTube"],
-[50.44321,16.24338,"Park Zdrojowy, Kudowa-Zdrój","p","https://www.youtube.com/embed/XigstY79pOQ?autoplay=1&mute=1","YouTube"],
 [51.38974,19.24879,"Parzno – Kościół","k","https://webcams.windy.com/webcams/public/embed/player/1793892519/day","Windy.com"],
 [52.24604,19.58678,"Pasieka – Bociany","k","https://webcams.windy.com/webcams/public/embed/player/1793886343/day","Windy.com"],
 [51.13802,22.85307,"Piaski – Budka lęgowa","k","https://webcams.windy.com/webcams/public/embed/player/1793886335/day","Windy.com"],
@@ -1593,7 +1584,6 @@ const CAMS=[
 [49.56963,20.06723,"Suchoraba – widok na północny wschód","k","https://webcams.windy.com/webcams/public/embed/player/1489093468/day","Windy.com"],
 [52.0857,15.62403,"Sulechów – Panorama","p","https://streaming.airmax.pl/sulechow3/embed.html","airmax.pl"],
 [52.08526,15.62593,"Sulechów – Plac ratuszowy","p","https://streaming.airmax.pl/sulechow1/embed.html","airmax.pl"],
-[52.08525,15.62598,"Sulechów – Ratusz","p","https://streaming.airmax.pl/sulechow2/embed.html","airmax.pl"],
 [54.23498,17.77683,"Suleczyno – Parafia pw swietej trojcy","p","https://lookcam.com/embed/suleczyno-parafia-pw-swietej-trojcy-31014","LookCam",1],
 [54.23498,17.77683,"Sulęczyno, Parafia pw. Świętej Trójcy","p","https://lookcam.com/embed/suleczyno-parafia-pw-swietej-trojcy","LookCam"],
 [50.47544,16.51397,"Suszyna – Kotlina Kłodzka","p","https://streaming.airmax.pl/suszyna4/embed.html","airmax.pl"],
@@ -1811,12 +1801,9 @@ const CAMS=[
 [49.77283,20.83748,"Zakliczyn – Jamna kosciol pw matki bozej niezawodnej nadziei","p","https://lookcam.com/embed/zakliczyn-jamna-kosciol-pw-matki-bozej-niezawodnej-nadziei","LookCam"],
 [49.84995,20.81108,"Zakliczyn – Klasztor","p","https://lookcam.com/embed/zakliczyn-parafia-matki-bozej-anielskiej","LookCam"],
 [49.8559,20.80932,"Zakliczyn – Luslawice europejskie centrum muzyki","p","https://lookcam.com/embed/zakliczyn-luslawice-europejskie-centrum-muzyki-24503","LookCam",1],
-[49.8559,20.80932,"Zakliczyn – Melsztyn zamek","p","https://lookcam.com/embed/zakliczyn-melsztyn-zamek-24502","LookCam",1],
 [49.8559,20.80932,"Zakliczyn – Parafia sw idziego opata w zakliczynie","p","https://lookcam.com/embed/zakliczyn-parafia-sw-idziego-opata-w-zakliczynie-20407","LookCam",1],
 [49.8559,20.80932,"Zakliczyn – Ratusz (32364)","p","https://lookcam.com/embed/zakliczyn-ratusz-32364","LookCam",1],
-[49.85587,20.81404,"Zakliczyn – Rondo","p","https://streaming.km-net.pl/hls/zakliczyn_rondo","km-net.pl"],
 [49.8559,20.80932,"Zakliczyn – Rondo (10545)","p","https://lookcam.com/embed/zakliczyn-rondo-10545","LookCam",1],
-[49.85653,20.80707,"Zakliczyn – Rynek","p","https://webcams.windy.com/webcams/stream/1498821060","Windy.com"],
 [49.85583,20.80897,"Zakliczyn – Rynek I","k","https://webcams.windy.com/webcams/public/embed/player/1659883226/day","Windy.com"],
 [49.85658,20.80943,"Zakliczyn – Rynek II","p","https://lookcam.com/embed/zakliczyn-rynek-32365","LookCam"],
 [49.86062,20.80492,"Zakliczyn – Stadion","p","https://lookcam.com/embed/zakliczyn-stadion-lks-dunajec","LookCam"],
@@ -1940,10 +1927,14 @@ const group=L.markerClusterGroup({maxClusterRadius:z=>z<8?46:z<12?36:24,showCove
   iconCreateFunction:c=>{const n=c.getChildCount(),s=n<10?28:n<100?34:42;return L.divIcon({className:'',html:`<div class="cl" style="width:${s}px;height:${s}px">${n}</div>`,iconSize:[s,s]})}});
 const marks=CAMS.map(c=>{const m=L.marker([c[0],c[1]],{icon:full,alt:c[2]});m.cam=c;m.on('click',()=>open(m));return m});
 map.addLayer(group);
-const show=()=>{close();const l=$('live').checked,v=marks.filter(m=>!l||m.cam[3]!=='k');group.clearLayers();group.addLayers(v);
+const show=()=>{close();const l=$('live').checked,v=marks.filter(m=>(!l||m.cam[3]!=='k')&&!(noWeb&&needsWeb(m.cam[4])));group.clearLayers();group.addLayers(v);
   $('cnt').textContent=v.length.toLocaleString('pl-PL')+' kamer z podglądem. Kliknij pinezkę.'};
 
-let cur=null,at=null;
+// Otwarta z dysku lub w podglądzie aplikacji strona nie ma adresu www i część dostawców odmawia jej obrazu.
+const noWeb=!/^https?:$/.test(location.protocol)||self.origin==='null';
+const needsWeb=u=>/lookcam\.com|youtube\.com|player\.webcamera\.pl/.test(u);
+if(noWeb){$('warn').hidden=false;$('warn').textContent='Mapa jest otwarta jako plik, dlatego '+marks.filter(m=>needsWeb(m.cam[4])).length+' kamer jest ukrytych. Zobaczysz je po otwarciu mapy z adresu www.'}
+let cur=null,at=null,slow=0;
 const KIND={p:'Wideo na żywo',k:'Aktualny kadr',s:'Wideo na stronie właściciela'};
 function msg(t){const d=document.createElement('div');d.className='msg';d.textContent=t;return d}
 function open(m){
@@ -1953,18 +1944,21 @@ function open(m){
   $('src').textContent=KIND[kind]+' · '+src+(approx?' · położenie przybliżone':'');
   $('box').hidden=false;$('line').removeAttribute('hidden');
   place(true);
-  v.append(msg('Łączę z kamerą…'));
+  const d=msg('');const q=document.createElement('div'),o=document.createElement('div'),z=document.createElement('div');
+  o.className='spin';z.textContent='Łączę z kamerą…';q.append(o,z);d.append(q);v.append(d);
+  slow=setTimeout(()=>{z.textContent='Kamera odpowiada wolniej niż zwykle. Możesz poczekać albo wybrać inną.'},8000);
   const f=document.createElement('iframe'),W=v.clientWidth,H=v.clientHeight;
   // Bez allow-top-navigation i allow-popups: ramka nie może przenieść użytkownika na inną stronę.
   f.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-presentation');
   f.allow='autoplay; fullscreen; encrypted-media';f.allowFullscreen=true;f.title='Podgląd: '+name;
   const k=kind==='s'?W/720:1;
   f.style.cssText=`left:0;top:0;width:${W/k}px;height:${H/k}px;transform:scale(${k});transform-origin:0 0`;
+  f.onload=()=>{clearTimeout(slow);d.remove()};
   f.src=url;v.append(f);
   m.getElement()?.classList.add('on');
 }
 function close(){
-  if(!cur)return;cur.getElement()?.classList.remove('on');cur=null;
+  clearTimeout(slow);if(!cur)return;cur.getElement()?.classList.remove('on');cur=null;
   $('view').replaceChildren();$('box').hidden=true;$('line').setAttribute('hidden','');
 }
 function place(first){
