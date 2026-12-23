@@ -113,6 +113,9 @@ def plastic(code):
     ramp = N.new('ShaderNodeMapRange')
     ramp.inputs['From Min'].default_value = 0.35; ramp.inputs['From Max'].default_value = 0.7
     ramp.inputs['To Min'].default_value = 0.12; ramp.inputs['To Max'].default_value = 0.34
+    if code.lower() in ('0x2301008', '0x2240c06'):   # velvet curtains: no plastic shine
+        ramp.inputs['To Min'].default_value = 0.95; ramp.inputs['To Max'].default_value = 1.0
+        b.inputs['Specular IOR Level'].default_value = 0.05
     if code == '0':   # black jacket / hair: satin, so close-up rim lights do not flash white
         ramp.inputs['To Min'].default_value = 0.38; ramp.inputs['To Max'].default_value = 0.58
     Lk.new(noise.outputs['Fac'], ramp.inputs['Value']); Lk.new(ramp.outputs['Result'], b.inputs['Roughness'])
@@ -232,7 +235,7 @@ for L in job.get('lights', []):
     light_objs.append((ob, L, shots))
 
 # emissive backdrops (real light sources in Cycles)
-emis = []; emis_fade = []
+emis = []; emis_fade = []; emis_pan = []
 for E in job.get('emissive', []):
     if E.get('shape') == 'sphere':
         bpy.ops.mesh.primitive_uv_sphere_add(radius=E['size'][0] * U, location=to_b(E['pos']))
@@ -248,6 +251,7 @@ for E in job.get('emissive', []):
     m.node_tree.links.new(em.outputs['Emission'], N['Material Output'].inputs['Surface'])
     ob.data.materials.append(m)
     emis.append((ob, E.get('shots')))
+    if E.get('pan'): emis_pan.append((ob, np.array(ob.location), E))
     if 'fade' in E or 'fadeColor' in E: emis_fade.append((ob, E))
 
 
@@ -320,6 +324,11 @@ for idx in todo:
             a, b_, c0, c1 = E['fadeColor']; k = min(1.0, max(0.0, (f.get('n', idx) - a) / float(b_ - a))); k = k * k * (3 - 2 * k)
             ca, cb = np.array(hexrgb(c0)), np.array(hexrgb(c1))
             nd.inputs['Color'].default_value = (*(ca + (cb - ca) * k), 1)
+    # background that slides with the reference's camera pan (px of a 944x530 frame -> world x at its depth)
+    fyp = (530 / 2) / math.tan(math.radians(f['cam'].get('fov', 40)) / 2)
+    for ob, base, E in emis_pan:
+        dz = E['pos'][2] - f['cam']['pos'][2]
+        ob.location = (base[0] + f.get('bgpan', 0.0) * dz / fyp * U, base[1], base[2])
     # camera
     pos = np.array(to_b(f['cam']['pos'])); tgt = np.array(to_b(f['cam']['target']))
     from mathutils import Vector

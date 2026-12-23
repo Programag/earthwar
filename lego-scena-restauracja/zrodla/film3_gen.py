@@ -111,7 +111,7 @@ def shot1(n):
     c = cam_dict(cam, 0, p['pitch'], p['fov'])
     _d = np.array(ALIGN.get(str(n), {}).get('man', [0, 0, 0]))
     focus = float(np.linalg.norm(np.array([S1X, -84, -11]) + _d - cam))      # focus follows the aligned figure
-    return L, c, dict(focus=focus, aperture=0.0016, maxblur=0.035, coc=0.009)   # hands beside the head stay sharp, as in the reference
+    return L, c, dict(focus=focus, aperture=0.0016, maxblur=0.035, coc=0.035)   # hands beside the head stay sharp, as in the reference
 
 
 
@@ -134,6 +134,11 @@ DINER = [dict(hair='3901.dat', hairC=BLACK, head='3626bp01.dat', torso='973p18.d
          dict(hair='40251.dat', hairC=BLACK, head='3626cp8s.dat', torso='973pbj.dat', torsoC=DRED, legC=DRED)]
 
 
+PAN_PX = 430.0
+def PAN(n):
+    """how far (px, 944-wide frame) the background has slid right because the real camera also panned left"""
+    a = min(1.0, max(0.0, (n - 100) / 50.0)); return PAN_PX * a * a * (3 - 2 * a)
+
 def lobby(n=999):
     L = []
     # dark wooden panels / curtain folds behind the woman (right half in shot 2)
@@ -141,14 +146,13 @@ def lobby(n=999):
     # the real camera also panned left, so the background slides right faster than a translating camera shows:
     # place the curtains where the reference shows them (image x of their centre, 944 px frame)
     def pan_u(u0):
-        a = min(1.0, max(0.0, (n - 112) / 38.0)); a = a * a * (3 - 2 * a)     # the curtains leave frame 112-150, as in the reference
-        return u0 + 430 * a
+        return u0 + PAN(n)
     def at_u(u, Z):
         c = np.array(F23[min(max(n, 49), 247)]['cam']); fy = (530 / 2) / math.tan(math.radians(S23['fov']) / 2)
         return float(c[0] + (u - 472) * (Z - c[2]) / fy)
     if n >= 49:
-        L.append(line('0x2783222', T(at_u(pan_u(575), 150), -250, 150) @ M([0, 0, 0, 0.9, 0, 0, 0, 1, 0, 0, 0, 1]), 'xcurtain.dat'))
-        L.append(line('0x25A2418', T(at_u(pan_u(860), 220), -250, 220) @ M([0, 0, 0, 2.4, 0, 0, 0, 1, 0, 0, 0, 1]), 'xcurtain.dat'))
+        L.append(line('0x2301008', T(at_u(pan_u(575), 150), -250, 150) @ M([0, 0, 0, 0.9, 0, 0, 0, 1, 0, 0, 0, 1]), 'xcurtain.dat'))
+        L.append(line('0x2240c06', T(at_u(pan_u(860), 220), -250, 220) @ M([0, 0, 0, 2.4, 0, 0, 0, 1, 0, 0, 0, 1]), 'xcurtain.dat'))
     # a guest standing behind the woman's left shoulder (out of focus in the reference)
     L += [l for l in minifig(standing(18, 20, 110, 15), dict(hair='3901.dat', hairC=BLACK, head='3626bp01.dat', torso='973p18.dat',
                                                 torsoC=DBG, legC=DBG), {'armR': -4, 'armL': -4}) if not l.endswith('3820.dat')]
@@ -198,7 +202,11 @@ def shot23(n):
     fr = F23[n]
     L = lobby(n)
     oa = 0                      # arms hang straight down, hands included
-    off = minifig(standing(*O_TORSO, 8), OFFICER, dict(headRoll=fr['officer_roll'], headYaw=-8, armR=oa, armL=oa))
+    # in the reference the whole officer leans slightly to the right of the frame (eye line ~4.6 deg clockwise):
+    # tilt the whole figure about his neck, so his head stays where the outline put it
+    O_LEAN = float(os.environ.get('O_LEAN', '4.6'))
+    oplace = T(O_TORSO[0], O_TORSO[1] - 72, O_TORSO[2]) @ Rz(D(O_LEAN)) @ Ry(D(8))
+    off = minifig(oplace, OFFICER, dict(headYaw=-8, armR=oa, armL=oa))
     L += tagged('officer', n, off)
     face = 0 if n < 66 else 180
     tilt = 0 if n < 145 else min(14.0, (n - 145) * 0.9)          # she lowers her head during the tilt-up
@@ -228,23 +236,21 @@ LIGHTS = [
     dict(type='hemi', sky='#ffd9a8', ground='#1e0e06', intensity=0.12, shots=[2, 3, 4]),
     dict(type='spot', color='#ffcf98', intensity=2.2, pos=[-230, -200, -90], target=[30, -85, 15],
          angle=0.55, penumbra=1.0, shadow=True, shots=[2, 3, 4]),
-    dict(type='spot', color='#ffe2b8', intensity=15.0, pos=[190, -120, 240], target=[35, -95, 20],
-         angle=0.5, penumbra=0.9, shots=[2, 3, 4]),                                       # rim from back right
+    dict(type='spot', color='#ffe2b8', intensity=15.0, pos=[150, -125, 260], target=[40, -95, 20],
+         angle=0.34, penumbra=0.9, shots=[2, 3, 4]),                                      # rim from back right (misses the man in front)
     dict(type='spot', color='#ffd9a0', intensity=9.0, pos=[-150, -115, 240], target=[10, -100, 25],
          angle=0.5, penumbra=0.9, shots=[2, 3, 4]),                                       # rim from back left
     dict(type='point', color='#ffb870', intensity=30000, pos=[60, -200, 260], decay=2, shots=[2, 3, 4]),
 ]
 EMISSIVE = [
     dict(pos=[-575, -80, 340], size=[600, 560, 4], color='#fff3e2', intensity=2.0),      # shot-1 window
-    # lobby: golden wall, bright tall lamps / windows, warm glow top left of shot 2
-    # one back wall that warms from dark brown to gold as the camera reveals the lit room (no surfaces swap)
-    dict(pos=[40, -120, 330], size=[1200, 800, 4], color='#2c160a', intensity=1.0, shots=[2, 3, 4],
-         fade=[100, 145, 1.0, 0.85], fadeColor=[100, 145, '#2c160a', '#b07a2c']),
-    # soft warm glow top-left (blurred lit wall in the reference) - constant, so nothing pops on or off
-    dict(pos=[-230, -250, 330], size=[420, 300, 4], color='#b8823a', intensity=0.75, shots=[2, 3, 4]),
-    dict(pos=[183, -148, 300], size=[88, 183, 4], color='#ffd9a0', intensity=1.1, shots=[2, 3, 4], fade=[120, 160, 0.0, 1.0]),
-    dict(pos=[330, -171, 300], size=[60, 110, 4], color='#ffd49a', intensity=0.9, shots=[2, 3, 4], fade=[120, 160, 0.0, 1.0]),
-    dict(pos=[260, -60, 300], size=[40, 90, 4], color='#ffcf90', intensity=0.7, shots=[2, 3, 4], fade=[120, 160, 0.0, 1.0]),
+    # lobby (positions as seen at the end of the camera move; they slide with the pan, nothing fades on or off):
+    # lit golden wall on the left, dark wood on the right, warm lamps on the golden wall
+    dict(pos=[-356, -120, 331], size=[1200, 800, 4], color='#b07a2c', intensity=0.85, shots=[2, 3, 4], pan=True),
+    dict(pos=[844, -120, 331], size=[1200, 800, 4], color='#2c160a', intensity=1.0, shots=[2, 3, 4], pan=True),
+    dict(pos=[183, -148, 300], size=[88, 183, 4], color='#ffc98a', intensity=0.55, shots=[2, 3, 4], pan=True),
+    dict(pos=[330, -171, 300], size=[60, 110, 4], color='#ffc480', intensity=0.45, shots=[2, 3, 4], pan=True),
+    dict(pos=[260, -60, 300], size=[40, 90, 4], color='#ffbf78', intensity=0.35, shots=[2, 3, 4], pan=True),
 ]
 
 if __name__ == '__main__':
@@ -257,8 +263,8 @@ if __name__ == '__main__':
             f.write('\n'.join([f'0 Klatka {n} (odpowiada klatce {n} oryginalu)', f'0 Name: {name}', ''] + L) + '\n')
         shot = 1 if n < 49 else (2 if n < 128 else (3 if n < 168 else 4))
         frames.append(dict(ldr=f'film3/ldr/{name}', cam=cam, dof=dof, n=n, shot=shot,
-                           exposure=1.0 if shot == 1 else 0.85 + 0.10 * min(1.0, max(0.0, (n - 100) / 45.0))))
-    job = dict(w=W, h=H, exposure=1.0, ev=1.4, worldScale=0.6, spotScale=1.6, cocFrac=0.045, envIntensity=0.3, roughness=0.22, depthFar=2000, background='#1b0e07', edges=False, lights=LIGHTS, emissive=EMISSIVE,
+                           exposure=1.0 if shot == 1 else 0.9, bgpan=(PAN(n) - PAN_PX) if n >= 49 else 0.0))
+    job = dict(w=W, h=H, exposure=1.0, ev=1.4, worldScale=0.6, spotScale=1.6, cocFrac=0.065, envIntensity=0.3, roughness=0.22, depthFar=2000, background='#1b0e07', edges=False, lights=LIGHTS, emissive=EMISSIVE,
                frames=frames)
     json.dump(job, open(os.path.join(OUT, 'job.json'), 'w'))
     print('frames', len(frames))

@@ -52,7 +52,11 @@ Pozycje postaci są dopasowane do **obrysów wyciętych z oryginału**, klatka p
 7. **Ręce w ujęciu 1** są dopasowane dla całej sekwencji naraz (`zrodla/armfit_dp.py`, algorytm Viterbiego):
    dłonie leżą na obrysach dłoni, ramiona w obrysie sylwetki, ruch jest płynny, dłonie nie zasłaniają twarzy,
    a ramię ma tylko taki zakres ruchu, jaki ma figurka. Gdy dłoni nie widać w oryginale, ręka zostaje opuszczona.
-8. Oficer ma ręce z dłońmi, opuszczone wzdłuż ciała.
+8. Oficer ma ręce z dłońmi, opuszczone wzdłuż ciała, i jak w oryginale jest cały lekko przechylony w prawo
+   (linia oczu ok. 4,6°, zmierzona w oryginale). Przechylony jest wokół szyi, więc głowa zostaje na obrysie.
+9. **Tło bez zmian światła:** w oryginale prawdziwa kamera także się obracała, więc całe tło (złota ściana,
+   ciemne drewno, lampy, kotary) przesuwa się razem w klatkach 100–150. Nic się nie rozjaśnia ani nie gaśnie w czasie.
+   Kotary są matowe i ciemne, a tylne światło nie trafia w mężczyznę przy kamerze, więc nie ma jasnych błysków.
 
 **Kontrola:** `porownanie_obrys.mp4` i `porownanie_obrys_klatki.jpg` pokazują mój film z nałożonym
 obrysem oryginału (zielony) i obrysem moich postaci (czerwony). Średnie pokrycie sylwetek (IoU, 1,0 = idealnie):
