@@ -19,10 +19,12 @@ Oryginalna postać: morski potwór w stylu anime. Ma pełną, krągłą sylwetk�
   - cztery macki wyrastające z dołu pleców jak ogon;
   - blada, liliowa skóra.
 - **Strój kapitanki:**
-  - dopasowana kurtka z wysokim kołnierzem, złotymi guzikami i połami z tyłu;
+  - dopasowana kurtka z wysokim kołnierzem, połami z tyłu, złotą lamówką, złotymi guzikami i kremowym żabotem; materiał gładko opina biust i nie wpada w zagłębienie między piersiami;
   - gorset w talii;
   - obcisłe spodnie;
-  - wysokie, błyszczące kozaki.
+  - skórzane rękawiczki z mankietami, z których wystają pazury;
+  - wysokie kozaki z wywiniętą cholewką, grubą podeszwą i paskiem ze złotą sprzączką na kostce.
+- **Model do gry:** skóra schowana pod ubraniem jest usunięta, tak jak w modelach do gier, więc nic nie prześwituje przez strój. Dodatkowe zbliżenia: `_kurtka.png`, `_kozaki.png`.
 - **Proporcje:** sylwetkę od szyi w dół dopasowałem automatycznie do obrysu wskazanego modelu referencyjnego. Pokrycie obrysów w pozie T wynosi 96,7% z przodu i 96,4% z boku. Głowa z włosami jest zaprojektowana osobno.
 
 ## Licencje i źródła

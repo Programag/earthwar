@@ -73,14 +73,14 @@ M['gold'] = toon('zloto', (0.95, 0.70, 0.25), shade=0.7, gloss=0.6, glossy_size=
 hands = np.abs(co_t[:, 0]) > 0.66
 jk = (co_t[:, 2] > 1.02) & (co_t[:, 2] < 1.632) & ~hands
 jacket = put(shell_from_body(body, co_t, 'kurtka', jk, 0.019), 'jacket')
-pk = (co_t[:, 2] > 0.36) & (co_t[:, 2] < 1.08) & ~((np.abs(co_t[:, 0]) > 0.20) & (co_t[:, 2] > 1.0))
+pk = (co_t[:, 2] > 0.36) & (co_t[:, 2] < 1.10) & ~((np.abs(co_t[:, 0]) > 0.28) & (co_t[:, 2] > 1.25))
 pants = put(shell_from_body(body, co_t, 'spodnie', pk, 0.006), 'pants')
 bk = (co_t[:, 2] < 0.42)
 boots = put(shell_from_body(body, co_t, 'kozaki', bk, 0.011), 'boots')
 cuffk = (co_t[:, 2] > 0.37) & (co_t[:, 2] < 0.43)
-cuffs = put(shell_from_body(body, co_t, 'mankiet', cuffk, 0.019), 'boots')
+cuffs = put(shell_from_body(body, co_t, 'mankiet', cuffk, 0.027), 'boots')
 waist = (co_t[:, 2] > 1.22) & (co_t[:, 2] < 1.36) & (np.abs(co_t[:, 0]) < 0.30)
-belt = put(shell_from_body(body, co_t, 'gorset_pas', waist, 0.016), 'belt')
+belt = put(shell_from_body(body, co_t, 'gorset_pas', waist, 0.034), 'belt')
 neck = (co_t[:, 2] > 1.56) & (co_t[:, 2] < 1.625) & (np.abs(co_t[:, 0]) < 0.07)
 coll = put(shell_from_body(body, co_t, 'kolnierz', neck, 0.012), 'jacket')
 # coat tails: the back half of a flared loft from the waist to just below the knee
@@ -98,13 +98,96 @@ tails = put(new_obj('poly', V2, F2), 'jacket')
 for o in (jacket, pants, boots, cuffs, belt, coll, tails):
     md = o.modifiers.new('sol', 'SOLIDIFY'); md.thickness = 0.004
 parts['outline'] += [jacket, pants, boots, cuffs, belt, coll, tails]
-# gold buttons down the front of the jacket
-cbp = get_co(body)
-for z in np.linspace(L_['waist'] + 0.05, 1.56, 6):
-    sl = cbp[(np.abs(cbp[:, 2] - z) < 0.01) & (np.abs(cbp[:, 0]) < 0.03)]
+# ---- bust: tight fabric spans across the cleavage instead of following the skin into it
+Pb = get_co(body); Jc = get_co(jacket)
+_front = lambda z, x0, x1: Pb[(np.abs(Pb[:, 2] - z) < 0.012) & (np.abs(Pb[:, 0]) > x0) & (np.abs(Pb[:, 0]) < x1)]
+bz = np.arange(1.15, 1.60, 0.01); fy = []
+for z in bz:
+    sl = _front(z, 0.03, 0.16); fy.append(sl[:, 1].min() if len(sl) else np.nan)
+fy = np.array(fy); ok = ~np.isnan(fy); fy = np.interp(bz, bz[ok], fy[ok])
+bust_z = float(bz[np.argmin(fy)])
+w = np.clip(1 - np.abs(Jc[:, 0]) / 0.075, 0, 1) * np.exp(-((Jc[:, 2] - bust_z) / 0.07) ** 2) * (Jc[:, 1] < -0.02)
+target = np.interp(Jc[:, 2], bz, fy) - 0.026
+Jc[:, 1] = np.where(w > 0, Jc[:, 1] + (np.minimum(Jc[:, 1], target) - Jc[:, 1]) * np.clip(w * 1.6, 0, 1), Jc[:, 1])
+set_co(jacket, Jc)
+print('bust height', round(bust_z, 3))
+# ---- front placket with gold piping, and a cream jabot at the collar
+Jc = get_co(jacket); zs_ = np.linspace(L_['waist'] + 0.01, 1.60, 24); front_pts = []
+for z in zs_:
+    sl = Jc[(np.abs(Jc[:, 2] - z) < 0.008) & (np.abs(Jc[:, 0]) < 0.02)]
+    if len(sl): front_pts.append((0.0, sl[:, 1].min() - 0.004, z))
+M['cream'] = toon('zabot', (0.92, 0.88, 0.80), shade=0.7, gloss=0.1)
+if len(front_pts) > 4:
+    for sx in (1, -1):
+        edge = []
+        for z in zs_:
+            sl = Jc[(np.abs(Jc[:, 2] - z) < 0.01) & (np.abs(Jc[:, 0] - sx * 0.026) < 0.012)]
+            if len(sl): edge.append((sx * 0.026, sl[:, 1].min() - 0.003, z))
+        ez = np.array(edge)
+        if len(ez) > 4:
+            from scipy.ndimage import gaussian_filter1d
+            ez[:, 1] = gaussian_filter1d(ez[:, 1], 1.5)
+            parts['outline'].append(put(mlib.tube('lamowka', [tuple(p) for p in ez], 0.0032, 0.0032, res=6), 'gold'))
+    top_y = front_pts[-1][1]
+    for k in range(4):
+        z = 1.60 - 0.028 * k
+        sl = Jc[(np.abs(Jc[:, 2] - z) < 0.01) & (np.abs(Jc[:, 0]) < 0.03)]
+        yy = (sl[:, 1].min() if len(sl) else top_y) - 0.012
+        jab = put(mlib.sphere('zabot', (0.0, yy, z), (0.032 - 0.004 * k, 0.012, 0.016), seg=16), 'cream')
+        mlib.displace(jab, 0.004, 0.02); parts['outline'].append(jab)
+# ---- hands: leather captain gloves with cuffs, and monster claws on every finger
+M['glove'] = toon('rekawiczki', (0.05, 0.04, 0.06), shade=0.8, gloss=0.55, glossy_size=0.05)
+M['claw'] = toon('pazury', (0.88, 0.84, 0.78), shade=0.7, gloss=0.4, glossy_size=0.05)
+gk = np.abs(co_t[:, 0]) > 0.63
+gloves = put(shell_from_body(body, co_t, 'rekawiczki', gk, 0.002), 'glove')
+ck = (np.abs(co_t[:, 0]) > 0.585) & (np.abs(co_t[:, 0]) < 0.635)
+gcuff = put(shell_from_body(body, co_t, 'mankiet_rek', ck, 0.016), 'glove')
+for o in (gloves, gcuff):
+    md = o.modifiers.new('sol', 'SOLIDIFY'); md.thickness = 0.003
+parts['outline'] += [gloves, gcuff]
+Pb = get_co(body)
+for sx in (1, -1):
+    for yb in np.arange(-0.095, 0.066, 0.0185):
+        cand = np.where((sx * co_t[:, 0] > 0.70) & (np.abs(co_t[:, 1] - yb) < 0.008))[0]
+        if len(cand) < 6: continue
+        tip = cand[np.argmax(sx * co_t[cand, 0])]
+        back = cand[np.argmin(np.abs(sx * co_t[cand, 0] - (sx * co_t[tip, 0] - 0.03)))]
+        d = Pb[tip] - Pb[back]; d /= np.linalg.norm(d) + 1e-9
+        a = Pb[tip] + d * 0.001; b = a + d * 0.016; c = b + d * 0.010 + np.array([0, -0.004, -0.004])
+        parts['outline'].append(put(mlib.tube('pazur', [tuple(a), tuple(b), tuple(c)], 0.0052, 0.0006, res=6), 'claw'))
+# ---- boots: thick sole, flared folded cuff, ankle strap with a gold buckle
+M['sole'] = toon('podeszwa', (0.12, 0.08, 0.06), shade=0.8, gloss=0.1)
+Pb = get_co(body)
+from scipy.spatial import ConvexHull
+for sx in (1, -1):
+    ft = Pb[(Pb[:, 2] < 0.03) & (sx * Pb[:, 0] > 0)]
+    if len(ft) < 10: continue
+    h2 = ft[:, :2][ConvexHull(ft[:, :2]).vertices]; c2 = h2.mean(0)
+    ring = c2 + (h2 - c2) * 1.0 + (h2 - c2) / np.linalg.norm(h2 - c2, axis=1, keepdims=True) * 0.016
+    n2 = len(ring)
+    V = [(x, y, -0.004) for x, y in ring] + [(x, y, 0.024) for x, y in ring]
+    F = [tuple(range(n2))[::-1], tuple(range(n2, 2 * n2))] + [(i, (i + 1) % n2, n2 + (i + 1) % n2, n2 + i) for i in range(n2)]
+    sole = put(new_obj('podeszwa', V, F), 'sole'); parts['outline'].append(sole)
+    ank = Pb[(np.abs(Pb[:, 2] - 0.13) < 0.01) & (sx * Pb[:, 0] > 0)]
+    if len(ank):
+        ca = ank.mean(0); r_ = np.abs(ank[:, :2] - ca[:2]).max(0) + 0.022
+        pts = [(ca[0] + r_[0] * math.cos(t), ca[1] + r_[1] * math.sin(t), 0.13 + 0.01 * math.cos(t)) for t in np.linspace(0, 2 * math.pi, 25)]
+        parts['outline'].append(put(mlib.tube('pasek_buta', pts, 0.008, 0.008, res=24), 'belt'))
+        parts['outline'].append(put(mlib.sphere('klamra', (ca[0] + sx * r_[0], ca[1], 0.135), (0.006, 0.014, 0.012), seg=10), 'gold'))
+# gold buttons down the front of the jacket (on the cloth surface)
+Jc = get_co(jacket)
+for z in np.linspace(L_['waist'] + 0.05, 1.52, 6):
+    sl = Jc[(np.abs(Jc[:, 2] - z) < 0.01) & (np.abs(Jc[:, 0]) < 0.02)]
     if len(sl):
-        pfr = sl[np.argmin(sl[:, 1])]
-        parts['outline'].append(put(mlib.sphere('guzik', (0.0, pfr[1] - 0.012, z), (0.011, 0.006, 0.011), seg=12), 'gold'))
+        parts['outline'].append(put(mlib.sphere('guzik', (0.0, sl[:, 1].min() - 0.004, z), (0.011, 0.006, 0.011), seg=12), 'gold'))
+# remove the skin hidden under the clothes (as in game models): nothing can poke through
+covered = jk | pk | bk | gk
+import bmesh as _bm
+bm = _bm.new(); bm.from_mesh(body.data); bm.verts.ensure_lookup_table()
+dead = [v for v in bm.verts if covered[v.index] and all(covered[e.other_vert(v).index] for e in v.link_edges)]
+_bm.ops.delete(bm, geom=dead, context='VERTS'); bm.to_mesh(body.data); bm.free()
+print('hidden skin removed', len(dead))
+
 # ---------------- face (built in the original head space, then scaled with the head)
 face = []
 for sx in (1, -1):
@@ -229,8 +312,8 @@ for o in hair + tentacles:
 parts['outline'] += [o for o in hair if o.name != 'czapa'] + [o for o in tentacles if o.name.startswith('macka')] + [hair[0]]
 
 # ---------------- tentacles growing from the lower back (a monster "tail")
-cbp = get_co(body)
-sl = cbp[(np.abs(cbp[:, 2] - (L_['waist'] - 0.05)) < 0.01) & (np.abs(cbp[:, 0]) < 0.05)]
+cbp = get_co(jacket)          # the skin under the clothes was removed: use the jacket surface
+sl = cbp[(np.abs(cbp[:, 2] - (L_['waist'] - 0.05)) < 0.012) & (np.abs(cbp[:, 0]) < 0.05)]
 back_y = sl[:, 1].max()
 for i in range(4):
     sx = (-1.5 + i) / 1.5
@@ -266,6 +349,13 @@ if 'hero' in views: shot(os.path.join(OUT, 'kapitanka_z_glebin_hero.png'), 28, 3
 if 'face' in views:
     fc = tuple(bighead(np.array([0.0, -0.02, 1.79])))
     shot(os.path.join(OUT, 'kapitanka_z_glebin_twarz.png'), 18, 1.55, fc[2] + 0.04, fc, 70, 1000, 1000)
+if 'detale' in views:
+    Pb = get_co(gloves); hc = Pb[Pb[:, 0] > 0].mean(0)
+    shot(os.path.join(OUT, 'kapitanka_z_glebin_dlon.png'), 60, 0.75, hc[2] + 0.05, tuple(hc), 60, 800, 800)
+    Pb = get_co(boots); fc_ = Pb.mean(0)
+    shot(os.path.join(OUT, 'kapitanka_z_glebin_kozaki.png'), 25, 1.6, 0.35, (fc_[0], fc_[1], 0.18), 55, 800, 800)
+    Pb = get_co(jacket); tc = np.array([0.0, Pb[:, 1].min() + 0.1, 1.38])
+    shot(os.path.join(OUT, 'kapitanka_z_glebin_kurtka.png'), 20, 1.4, 1.42, tuple(tc), 50, 800, 800)
 for name, ang in (('przod', 0), ('bok', 90), ('tyl', 180)):
     if name in views: shot(os.path.join(OUT, f'kapitanka_z_glebin_{name}.png'), ang, 3.8, 1.1, (0, 0, 1.0), 50, 700, 1100)
 if os.environ.get('BLEND'): bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'kapitanka_z_glebin.blend'))
