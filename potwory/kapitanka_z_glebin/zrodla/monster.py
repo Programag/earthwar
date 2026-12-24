@@ -6,7 +6,7 @@ from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, '..', 'monsters'))
 from build import load_base, get_co, set_co, pose_arms, thicken, bust, bighead, HEAD_PIVOT, HEAD_S
-from outfit import toon, add_outline, new_obj, shell_from_body, mermaid_skirt, frill
+from outfit import toon, soft, STYLE, add_outline, new_obj, shell_from_body, mermaid_skirt, frill
 import mlib
 random.seed(9)
 OUT = os.environ.get('OUT', os.path.join(HERE, 'out')); os.makedirs(OUT, exist_ok=True)
@@ -45,7 +45,8 @@ def T(pts):
 
 # ---------------- materials
 M = {}
-M['skin'] = toon('skora', (0.56, 0.52, 0.72), shade=0.30, gloss=0.0)
+SKIN = (0.56, 0.52, 0.72)
+M['skin'] = soft('skora', SKIN, rough=0.55, spec=0.3, sss=0.12) if STYLE == 'soft' else toon('skora', SKIN, shade=0.30, gloss=0.0)
 M['dress'] = toon('suknia', (0.07, 0.05, 0.12), shade=0.75, gloss=0.4, glossy_size=0.07)
 M['frill'] = toon('falbany', (0.24, 0.17, 0.34), shade=0.7, gloss=0.2)
 M['belt'] = toon('gorset_pas', (0.16, 0.10, 0.22), shade=0.7, gloss=0.5, glossy_size=0.05)
@@ -63,7 +64,23 @@ def put(ob, key):
     ob.data.materials.clear(); ob.data.materials.append(M[key]); return ob
 
 parts = {'body': [], 'outline': []}
-put(body, 'skin'); put(head, 'skin'); parts['outline'] += [body, head]
+put(body, 'skin'); parts['outline'] += [body, head]
+def face_material():
+    m = bpy.data.materials.new('skora_twarz'); m.use_nodes = True; N = m.node_tree.nodes; L = m.node_tree.links
+    bsdf = N['Principled BSDF']; bsdf.inputs['Roughness'].default_value = 0.55; bsdf.inputs['Specular IOR Level'].default_value = 0.3
+    bsdf.inputs['Subsurface Weight'].default_value = 0.12; bsdf.inputs['Subsurface Radius'].default_value = (0.9, 0.5, 0.6); bsdf.inputs['Subsurface Scale'].default_value = 0.01
+    tx = N.new('ShaderNodeTexImage'); tx.image = bpy.data.images.load(os.path.join(HERE, 'face_tex.png')); tx.extension = 'CLIP'
+    uv = N.new('ShaderNodeUVMap'); uv.uv_map = 'makijaz'; L.new(uv.outputs[0], tx.inputs[0])
+    mx = N.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.inputs['A'].default_value = (*SKIN, 1)
+    L.new(tx.outputs['Alpha'], mx.inputs['Factor']); L.new(tx.outputs['Color'], mx.inputs['B']); L.new(mx.outputs['Result'], bsdf.inputs['Base Color'])
+    return m
+me = head.data; uvl = me.uv_layers.new(name='makijaz'); me.uv_layers.active = uvl
+Hc = get_co(head); Ho = neck_base + (Hc - neck_new) / HS
+for poly in me.polygons:
+    for li in poly.loop_indices:
+        x, y, z = Ho[me.loops[li].vertex_index]
+        uvl.data[li].uv = ((x + 0.13) / 0.26, (z - 1.64) / 0.30) if y < -0.03 else (0.0005, 0.0005)
+head.data.materials.clear(); head.data.materials.append(face_material())
 
 # ---------------- outfit: deep-sea captain - fitted jacket with tails, corset, tight trousers, tall boots
 M['jacket'] = toon('kurtka', (0.04, 0.09, 0.13), shade=0.75, gloss=0.15, glossy_size=0.06)
@@ -72,9 +89,9 @@ M['boots'] = toon('kozaki', (0.03, 0.025, 0.04), shade=0.8, gloss=0.6, glossy_si
 M['gold'] = toon('zloto', (0.95, 0.70, 0.25), shade=0.7, gloss=0.6, glossy_size=0.05)
 hands = np.abs(co_t[:, 0]) > 0.66
 jk = (co_t[:, 2] > 1.02) & (co_t[:, 2] < 1.632) & ~hands
-jacket = put(shell_from_body(body, co_t, 'kurtka', jk, 0.019), 'jacket')
+jacket = put(shell_from_body(body, co_t, 'kurtka', jk, 0.019, lap=True), 'jacket')
 pk = (co_t[:, 2] > 0.36) & (co_t[:, 2] < 1.10) & ~((np.abs(co_t[:, 0]) > 0.28) & (co_t[:, 2] > 1.25))
-pants = put(shell_from_body(body, co_t, 'spodnie', pk, 0.006), 'pants')
+pants = put(shell_from_body(body, co_t, 'spodnie', pk, 0.006, lap=True), 'pants')
 bk = (co_t[:, 2] < 0.42)
 boots = put(shell_from_body(body, co_t, 'kozaki', bk, 0.011), 'boots')
 cuffk = (co_t[:, 2] > 0.37) & (co_t[:, 2] < 0.43)
@@ -128,13 +145,6 @@ if len(front_pts) > 4:
             from scipy.ndimage import gaussian_filter1d
             ez[:, 1] = gaussian_filter1d(ez[:, 1], 1.5)
             parts['outline'].append(put(mlib.tube('lamowka', [tuple(p) for p in ez], 0.0032, 0.0032, res=6), 'gold'))
-    top_y = front_pts[-1][1]
-    for k in range(4):
-        z = 1.60 - 0.028 * k
-        sl = Jc[(np.abs(Jc[:, 2] - z) < 0.01) & (np.abs(Jc[:, 0]) < 0.03)]
-        yy = (sl[:, 1].min() if len(sl) else top_y) - 0.012
-        jab = put(mlib.sphere('zabot', (0.0, yy, z), (0.032 - 0.004 * k, 0.012, 0.016), seg=16), 'cream')
-        mlib.displace(jab, 0.004, 0.02); parts['outline'].append(jab)
 # ---- hands: leather captain gloves with cuffs, and monster claws on every finger
 M['glove'] = toon('rekawiczki', (0.05, 0.04, 0.06), shade=0.8, gloss=0.55, glossy_size=0.05)
 M['claw'] = toon('pazury', (0.88, 0.84, 0.78), shade=0.7, gloss=0.4, glossy_size=0.05)
@@ -190,22 +200,53 @@ print('hidden skin removed', len(dead))
 
 # ---------------- face (built in the original head space, then scaled with the head)
 face = []
+EYE_C = np.array([0.0565, -0.066, 1.7770]); EYE_R = 0.0290; IRIS_C = np.array([0.0560, 1.7760]); IRIS_R = 0.0138
+def eye_material():
+    m = bpy.data.materials.new('oko'); m.use_nodes = True; N = m.node_tree.nodes; L = m.node_tree.links
+    bsdf = N['Principled BSDF']; bsdf.inputs['Roughness'].default_value = 0.08; bsdf.inputs['Specular IOR Level'].default_value = 0.6
+    uv = N.new('ShaderNodeUVMap'); uv.uv_map = 'teczowka'; sep = N.new('ShaderNodeSeparateXYZ'); L.new(uv.outputs[0], sep.inputs[0])
+    ln = N.new('ShaderNodeVectorMath'); ln.operation = 'LENGTH'; L.new(uv.outputs[0], ln.inputs[0])
+    ramp = N.new('ShaderNodeValToRGB'); L.new(ln.outputs['Value'], ramp.inputs[0]); R = ramp.color_ramp; R.interpolation = 'EASE'
+    stops = [(0.00, (0.45, 0.20, 0.02)), (0.30, (0.85, 0.48, 0.04)), (0.62, (1.00, 0.80, 0.18)), (0.86, (0.62, 0.30, 0.04)),
+             (0.95, (0.10, 0.04, 0.03)), (1.00, (0.10, 0.04, 0.03)), (1.04, (0.97, 0.95, 0.92))]
+    R.elements[0].position, R.elements[0].color = stops[0][0], (*stops[0][1], 1)
+    R.elements[1].position, R.elements[1].color = stops[-1][0] / 1.1, (*stops[-1][1], 1)
+    for pos, c in stops[1:-1]:
+        e = R.elements.new(pos / 1.1); e.color = (*c, 1)
+    R.elements[0].position = 0.0
+    for e in R.elements: pass
+    mul = N.new('ShaderNodeMath'); mul.operation = 'MULTIPLY'; mul.inputs[1].default_value = 1 / 1.1
+    L.new(ln.outputs['Value'], mul.inputs[0]); L.new(mul.outputs[0], ramp.inputs[0])
+    # pupil: a narrow vertical slit with a rounded middle
+    sx_ = N.new('ShaderNodeMath'); sx_.operation = 'MULTIPLY'; sx_.inputs[1].default_value = 3.2; L.new(sep.outputs['X'], sx_.inputs[0])
+    cmb = N.new('ShaderNodeCombineXYZ'); L.new(sx_.outputs[0], cmb.inputs['X']); L.new(sep.outputs['Y'], cmb.inputs['Y'])
+    pl = N.new('ShaderNodeVectorMath'); pl.operation = 'LENGTH'; L.new(cmb.outputs[0], pl.inputs[0])
+    pr = N.new('ShaderNodeMapRange'); pr.inputs['From Min'].default_value = 0.52; pr.inputs['From Max'].default_value = 0.58
+    L.new(pl.outputs['Value'], pr.inputs['Value'])
+    mixc = N.new('ShaderNodeMix'); mixc.data_type = 'RGBA'; mixc.inputs['A'].default_value = (0.02, 0.01, 0.02, 1)
+    L.new(pr.outputs['Result'], mixc.inputs['Factor']); L.new(ramp.outputs['Color'], mixc.inputs['B'])
+    L.new(mixc.outputs['Result'], bsdf.inputs['Base Color'])
+    # the iris glows a little (sea monster), the white does not
+    ir = N.new('ShaderNodeMapRange'); ir.inputs['From Min'].default_value = 1.0; ir.inputs['From Max'].default_value = 0.94
+    L.new(ln.outputs['Value'], ir.inputs['Value'])
+    em = N.new('ShaderNodeMath'); em.operation = 'MULTIPLY'; em.inputs[1].default_value = 0.35; L.new(ir.outputs['Result'], em.inputs[0])
+    L.new(mixc.outputs['Result'], bsdf.inputs['Emission Color']); L.new(em.outputs[0], bsdf.inputs['Emission Strength'])
+    return m
+M['eye'] = eye_material()
+eyes = []
 for sx in (1, -1):
-    c = (0.045 * sx, -0.090, 1.802)
-    face.append(put(mlib.sphere('oko', c, (0.032, 0.027, 0.027), seg=24), 'sclera'))
-    def disc(name, r, y, sxz=(1, 1), key='iris', dx=0.0, dz=0.0):
-        bpy.ops.mesh.primitive_circle_add(vertices=32, radius=r, fill_type='NGON', location=(0.045 * sx + dx, y, 1.800 + dz), rotation=(math.radians(90), 0, 0))
-        o = bpy.context.object; o.name = name; o.scale = (sxz[0], 1, sxz[1]); return put(o, key)
-    face.append(disc('teczowka_obw', 0.0195, -0.1168, (0.85, 1.35), 'pupil', dx=0.002 * sx, dz=-0.002))
-    face.append(disc('teczowka', 0.0160, -0.1172, (0.85, 1.35), 'iris', dx=0.002 * sx, dz=-0.002))
-    face.append(disc('zrenica', 0.0052, -0.1176, (0.42, 2.3), 'pupil', dx=0.002 * sx))
-    face.append(disc('blysk', 0.0040, -0.1180, (1, 1), 'shine', dx=-0.004 * sx, dz=0.007))
-    face.append(disc('blysk2', 0.0020, -0.1180, (1, 1), 'shine', dx=0.008 * sx, dz=-0.008))
-    lash = [(0.014 * sx, -0.121, 1.808), (0.038 * sx, -0.122, 1.822), (0.062 * sx, -0.113, 1.818), (0.080 * sx, -0.101, 1.830)]
-    face.append(put(mlib.tube('rzesy', lash, 0.0062, 0.0012), 'lash'))
-    face.append(put(mlib.tube('rzesa', [(0.066 * sx, -0.109, 1.822), (0.078 * sx, -0.104, 1.820), (0.086 * sx, -0.097, 1.826)], 0.002, 0.0005), 'lash'))
-    face.append(put(mlib.tube('rzesy_dol', [(0.026 * sx, -0.119, 1.786), (0.045 * sx, -0.117, 1.784), (0.062 * sx, -0.110, 1.790)], 0.0012, 0.0006), 'lash'))
-    face.append(put(mlib.tube('brew', [(0.020 * sx, -0.125, 1.864), (0.045 * sx, -0.122, 1.872), (0.072 * sx, -0.110, 1.862)], 0.0015, 0.0006), 'lash'))
+    eb = mlib.sphere('oko', (EYE_C[0] * sx, EYE_C[1], EYE_C[2]), (EYE_R, EYE_R, EYE_R), seg=48)
+    bpy.context.view_layer.objects.active = eb; eb.select_set(True)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); eb.select_set(False)
+    me = eb.data; uvl = me.uv_layers.new(name='teczowka')
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            v = me.vertices[me.loops[li].vertex_index].co
+            uvl.data[li].uv = ((v.x - IRIS_C[0] * sx) / IRIS_R, (v.z - IRIS_C[1]) / IRIS_R) if v.y < EYE_C[1] else (5.0, 5.0)
+    eb.data.materials.clear(); eb.data.materials.append(M['eye']); face.append(eb); eyes.append(eb)
+    face.append(put(mlib.sphere('blysk', (0.0515 * sx, -0.0955, 1.7830), (0.0034, 0.0015, 0.0034), seg=12), 'shine'))
+    face.append(put(mlib.sphere('blysk2', (0.0605 * sx, -0.0955, 1.7700), (0.0016, 0.0010, 0.0016), seg=10), 'shine'))
+for sx in (1, -1):
     # fin ears
     fin_root = np.array([0.122 * sx, -0.01, 1.785])
     spines = [fin_root + np.array([0.075 * sx, 0.045, 0.06]), fin_root + np.array([0.085 * sx, 0.07, 0.0]), fin_root + np.array([0.06 * sx, 0.06, -0.055])]
@@ -216,11 +257,7 @@ for sx in (1, -1):
     fin = new_obj('pletwa', fv, [(0, i, i + 1) for i in range(1, len(fv) - 1)])
     md = fin.modifiers.new('sol', 'SOLIDIFY'); md.thickness = 0.003; put(fin, 'fin'); face.append(fin)
     for sp in spines: face.append(put(mlib.tube('kolec', [tuple(fin_root), tuple(sp)], 0.0025, 0.0008), 'tent'))
-lips = put(mlib.sphere('usta', (0, -0.137, 1.708), (0.013, 0.004, 0.0042), seg=16), 'lips'); face.append(lips)
-M['blush'] = toon('rumieniec', (0.78, 0.45, 0.62), shade=0.5, gloss=0.0)
-for sx in (1, -1):
-    face.append(put(mlib.sphere('rumieniec', (0.058 * sx, -0.112, 1.760), (0.016, 0.004, 0.007), seg=16), 'blush'))
-fang = put(mlib.cone('kiel', (0.007, -0.1385, 1.703), 0.0018, 0.0, 0.006, rot=(math.radians(180), 0, 0), verts=8), 'sclera'); face.append(fang)
+fang = put(mlib.cone('kiel', (0.0075, -0.1312, 1.6955), 0.0018, 0.0, 0.006, rot=(math.radians(180), 0, 0), verts=8), 'sclera'); face.append(fang)
 for o in face:
     if o.type == 'MESH':
         bpy.context.view_layer.objects.active = o; o.select_set(True)
@@ -325,15 +362,15 @@ for i in range(4):
         q = np.array(pts[k]) + np.array([0, -0.035 * (1 - k / 6), 0])
         put(mlib.sphere('przyssawka', tuple(q), (0.01 * (1 - k / 7),) * 3, seg=10), 'suck')
 for o in parts['outline']:
-    if o is head: continue
+    if o is head or STYLE == 'soft': continue
     add_outline(o, 0.0045)
 
 # ---------------- stage
 sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = SAMPLES; sc.cycles.use_denoising = True
 sc.view_settings.view_transform = 'Standard'
 w = bpy.data.worlds.new('w'); w.use_nodes = True
-w.node_tree.nodes['Background'].inputs['Color'].default_value = (0.80, 0.78, 0.86, 1); w.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.4; sc.world = w
-sun = bpy.data.lights.new('slonce', 'SUN'); sun.energy = 1.3; sun.angle = math.radians(3)
+w.node_tree.nodes['Background'].inputs['Color'].default_value = (0.80, 0.78, 0.86, 1); w.node_tree.nodes['Background'].inputs['Strength'].default_value = (0.9 if STYLE == 'soft' else 0.4); sc.world = w
+sun = bpy.data.lights.new('slonce', 'SUN'); sun.energy = (2.4 if STYLE == 'soft' else 1.3); sun.angle = math.radians(18 if STYLE == 'soft' else 3)
 so = bpy.data.objects.new('slonce', sun); sc.collection.objects.link(so); so.rotation_euler = (math.radians(50), math.radians(-12), math.radians(32))
 rim = bpy.data.lights.new('kontra', 'SUN'); rim.energy = 1.6; rim.color = (0.75, 0.7, 1.0)
 ro = bpy.data.objects.new('kontra', rim); sc.collection.objects.link(ro); ro.rotation_euler = (math.radians(70), 0, math.radians(200))

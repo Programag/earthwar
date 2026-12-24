@@ -4,7 +4,21 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build import *
 
+STYLE = os.environ.get('STYLE', 'soft')
+
+def soft(name, col, rough=0.6, spec=0.35, emit=0.0, emit_col=None, sss=0.0, coat=0.0):
+    """soft stylised shading: plain principled surface, smooth light falloff, no outlines"""
+    m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = (*col, 1); b.inputs['Roughness'].default_value = rough
+    b.inputs['Specular IOR Level'].default_value = spec
+    if sss: b.inputs['Subsurface Weight'].default_value = sss; b.inputs['Subsurface Radius'].default_value = (0.9, 0.5, 0.6); b.inputs['Subsurface Scale'].default_value = 0.01
+    if coat: b.inputs['Coat Weight'].default_value = coat; b.inputs['Coat Roughness'].default_value = 0.15
+    if emit: b.inputs['Emission Color'].default_value = (*(emit_col or col), 1); b.inputs['Emission Strength'].default_value = emit
+    return m
+
 def toon(name, col, shade=0.55, gloss=0.25, glossy_size=0.12, emit=0.0, emit_col=None):
+    if STYLE == 'soft':
+        return soft(name, col, rough=float(np.clip(0.8 - gloss * 1.1, 0.18, 0.85)), spec=0.25 + 0.5 * gloss, emit=emit * 0.5, emit_col=emit_col)
     """anime shading for Cycles: hard-edged toon diffuse + small toon specular + soft ambient so shadows are tinted, not black"""
     m = bpy.data.materials.new(name); m.use_nodes = True; N = m.node_tree.nodes; L = m.node_tree.links
     for n in list(N):
@@ -49,7 +63,7 @@ def new_obj(name, verts, faces):
     for p in me.polygons: p.use_smooth = True
     return ob
 
-def shell_from_body(body, co_tpose, name, keep, push):
+def shell_from_body(body, co_tpose, name, keep, push, lap=False):
     """copy of the body surface restricted to `keep` (mask on T-pose coords), pushed out along the normals"""
     me = body.data.copy(); ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
     bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table()
@@ -58,7 +72,10 @@ def shell_from_body(body, co_tpose, name, keep, push):
     bm.to_mesh(me); bm.free()
     for p in me.polygons: p.use_smooth = True
     # smooth the creases first, then push out along the new normals (so the body never pokes through)
-    md = ob.modifiers.new('gladz', 'SMOOTH'); md.factor = 0.35; md.iterations = 3
+    if lap:
+        md = ob.modifiers.new('gladz', 'LAPLACIANSMOOTH'); md.lambda_factor = 0.6; md.lambda_border = 0.0; md.iterations = 10; md.use_volume_preserve = True; md.use_normalized = True
+    else:
+        md = ob.modifiers.new('gladz', 'SMOOTH'); md.factor = 0.35; md.iterations = 3
     bpy.context.view_layer.objects.active = ob; ob.select_set(True); bpy.ops.object.modifier_apply(modifier='gladz'); ob.select_set(False)
     bm = bmesh.new(); bm.from_mesh(me); bm.normal_update()
     for v in bm.verts: v.co += v.normal * (push + 0.007)
