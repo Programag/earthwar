@@ -2103,13 +2103,13 @@ const STILL={"0":[[0.012,0.269,0.028,0.364],[0.004,0.279,0.018,0.362]],"3":[[0.6
 // Wszystkie na licencji Apache-2.0. ONNX Runtime Web: MIT.
 // Wątek w tle: bierze jedną klatkę z kamery i szuka na niej sylwetek ludzi.
 // Obraz nie jest zapisywany ani nigdzie wysyłany; nie ma rozpoznawania twarzy ani tożsamości.
-const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/',W=832,H=480,FIND=.3,REAL=.65,Z=160;
-let net=null,fast=null,real=null,slow=0,looks=4,busy=false;const wait=[];
+const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/',FIND=.3,REAL=.65,Z=160;
+let net=null,fast=null,real=null,brief=null,slow=0,looks=4,side=1920,halves=true,busy=false;const wait=[];
 async function start(model,gpu){
   importScripts(ORT+(gpu?'ort.webgpu.min.js':'ort.wasm.min.js'));
   ort.env.wasm.wasmPaths=ORT;ort.env.wasm.numThreads=1;ort.env.logLevel='error';
   const o={executionProviders:[gpu?'webgpu':'wasm']},load=async f=>{const r=await fetch(f);if(!r.ok)throw Error('model '+r.status);return ort.InferenceSession.create(await r.arrayBuffer(),o)};
-  const f=n=>load(model.replace('.onnx',`-${n}.onnx`));fast=await f('nano');net=await f('find');real=await f('real');
+  const f=n=>load(model.replace('.onnx',`-${n}.onnx`));fast=await f('nano');net=await f('find');real=await f('real');brief=await f('quick');
   const d={d:new Uint8ClampedArray(4*384*384),w:384,h:384,k:1};await rough(d,.9);await people(d,[0,0,384,384],384);await alive(d,[[90,90,200,300,.5]]);
   const t=performance.now();await people(d,[0,0,384,384],384);slow=performance.now()-t; // czas jednego okna: od niego zależy, ile ich obejrzeć na podglądzie
 }
@@ -2117,7 +2117,7 @@ async function start(model,gpu){
 function find(img,m){return new Promise((ok,no)=>{wait[m.first?'unshift':'push']({img,m,ok,no});pump()})}
 async function pump(){
   if(busy)return;busy=true;
-  while(wait.length){const j=wait.shift();try{j.ok(await(j.m.first?every(j.img,j.m.skip||[],j.m.key,j.m.live&&(b=>postMessage({id:j.m.id,part:true,boxes:b})),j.m.near):some(j.img,j.m.skip||[],j.m.dull||[])))}catch(e){j.no(e)}}
+  while(wait.length){const j=wait.shift();try{j.ok(await(j.m.live?crowd(j.img,j.m.skip||[],j.m.key,(b,maybe)=>postMessage({id:j.m.id,part:true,boxes:b,maybe}),j.m.near):j.m.first?every(j.img,j.m.skip||[],j.m.key):some(j.img,j.m.skip||[],j.m.dull||[])))}catch(e){j.no(e)}}
   busy=false;
 }
 // Klatka wideo prosto z dekodera, zmniejszana przez uśrednianie. Bez płótna, bo ono nie zwalnia pamięci po klatkach wideo.
@@ -2166,14 +2166,23 @@ async function ask(net,name,inp,dims){
   const x=new ort.Tensor('float32',inp,dims),o=await net.run({[name]:x}),r=net.outputNames.map(n=>o[n].data);x.dispose?.();for(const n of net.outputNames)o[n].dispose?.();return r;
 }
 // Zgrubne spojrzenie na cały kadr
-async function rough(f,min){
-  const k=Math.min(W/f.w,H/f.h),n=W*H,inp=mem.n??=new Float32Array(3*n),c=[];cutout(f,[0,0,W/k,H/k],W,H,1,true,inp,0,114);
+async function rough(f,min,wide){
+  if(!wide){const k=Math.min(832/f.w,480/f.h);return best(await scan(f,min,0,832,480,k))}
+  // `wide`: w pełnej ostrości, jeden przegląd na cały kadr, więc tłum nie zajmuje więcej czasu niż jedna osoba.
+  // Szeroki kadr idzie w dwóch zachodzących na siebie połowach: potrzebują naraz o połowę mniej pamięci.
+  const k=Math.min(1,side/Math.max(f.w,f.h)),w=Math.ceil(f.w*k/32)*32,H=Math.ceil(f.h*k/32)*32;
+  if(w<1100||!halves)return best(await scan(f,min,0,w,H,k));
+  const W=Math.ceil((w/2+64)/32)*32,l=f.w-W/k,cut=x=>b=>{if(Math.abs((x?b[0]:b[2])-(x?l:W/k))<4)b[4]*=.5;return b};
+  return best([...(await scan(f,min,0,W,H,k)).map(cut(0)),...(await scan(f,min,l,W,H,k)).map(cut(1))]);
+}
+async function scan(f,min,l,W,H,k){
+  const n=W*H,c=[];if(mem.n?.length!==3*n)mem.n=new Float32Array(3*n);const inp=mem.n;cutout(f,[l,0,W/k,H/k],W,H,1,true,inp,0,114);
   const [y]=await ask(fast,'images',inp,[1,3,H,W]);let a=0;
   for(const s of[8,16,32])for(let r=0;r<H/s;r++)for(let q=0;q<W/s;q++,a+=85){
     const p=y[a+4]*y[a+5];if(p<min)continue;
-    const X=(y[a]+q)*s/k,Y=(y[a+1]+r)*s/k,B=Math.exp(y[a+2])*s/2/k,C=Math.exp(y[a+3])*s/2/k;c.push([X-B,Y-C,X+B,Y+C,p]);
+    const X=l+(y[a]+q)*s/k,Y=(y[a+1]+r)*s/k,B=Math.exp(y[a+2])*s/2/k,C=Math.exp(y[a+3])*s/2/k;c.push([X-B,Y-C,X+B,Y+C,p]);
   }
-  return best(c);
+  return c;
 }
 // Dokładne szukanie ludzi w wycinku
 async function people(f,[l,t,w,h],q,min=FIND){
@@ -2189,21 +2198,27 @@ async function people(f,[l,t,w,h],q,min=FIND){
   return best(c);
 }
 // Żywy człowiek czy posąg, obraz, manekin, słupek? Zostawia tylko ludzi, z łączną oceną obu modeli.
-async function alive(f,c){
+// `few`: na wideo ocenia mały model, a duży dostaje tylko tyle najbardziej wątpliwych postaci.
+async function alive(f,c,mix=MIX,min=REAL,few=0){
   c=c.filter(b=>b[2]-b[0]<f.w*.85||b[3]-b[1]<f.h*.85); // cały kadr jako „człowiek” to mgła albo ciemność
-  const n=3*Z*Z,look=async(l,flip)=>{
+  const n=3*Z*Z,look=async(l,flip,net=real)=>{
     const o=[];
     for(let i=0;i<l.length;i+=8){
       const g=l.slice(i,i+8),inp=new Float32Array(g.length*n);
       g.forEach((b,j)=>{const s=Math.max(b[2]-b[0],b[3]-b[1])*1.5;cutout(f,[(b[0]+b[2]-s)/2,(b[1]+b[3]-s)/2,s,s],Z,Z,1/255,false,inp,j*n)});
       if(flip)for(let q=0;q<inp.length;q+=Z)inp.subarray(q,q+Z).reverse();
-      o.push(...(await ask(real,'x',inp,[g.length,3,Z,Z]))[0]);
+      o.push(...(await ask(net,'x',inp,[g.length,3,Z,Z]))[0]);
     }
     return o;
-  },note=(b,v)=>1/(1+Math.exp(-(MIX[0]*Math.log(b[4]/(1-b[4]))+MIX[1]*v+MIX[2])));
+  },note=(b,v,k=mix)=>1/(1+Math.exp(-(k[0]*Math.log(b[4]/(1-b[4]))+k[1]*v+k[2])));
+  if(few){
+    const v=await look(c,false,brief),p=c.map((b,i)=>note(b,v[i],mix===WIDE?[1.61,.94,.31]:[2.4,.85,-.2])),d=c.map((_,i)=>i).filter(i=>p[i]>.15&&p[i]<.8).sort((a,b)=>Math.abs(p[a]-min)-Math.abs(p[b]-min)).slice(0,few);
+    if(d.length){const w=await look(d.map(i=>c[i]));d.forEach((i,k)=>p[i]=note(c[i],w[k]))}
+    return c.map((b,i)=>[b[0],b[1],b[2],b[3],p[i]]).filter(b=>b[4]>=min);
+  }
   const v=await look(c),p=c.map((b,i)=>note(b,v[i])),un=c.map((_,i)=>i).filter(i=>p[i]>.2&&p[i]<.97); // niepewne: drugie spojrzenie, w lustrze
   if(un.length){const m=await look(un.map(i=>c[i]),true);un.forEach((i,k)=>p[i]=note(c[i],(v[i]+m[k])/2))}
-  return c.map((b,i)=>[b[0],b[1],b[2],b[3],p[i]]).filter(b=>b[4]>=REAL);
+  return c.map((b,i)=>[b[0],b[1],b[2],b[3],p[i]]).filter(b=>b[4]>=min);
 }
 const best=c=>{const k=[];for(const b of c.sort((a,b)=>b[4]-a[4]))if(k.every(q=>iou(b,q)<.6&&part(b,q)<.85))k.push(b);return k};
 const part=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]))/Math.min((a[2]-a[0])*(a[3]-a[1]),(b[2]-b[0])*(b[3]-b[1]));
@@ -2223,32 +2238,53 @@ async function some(f,skip,dull){
 }
 // Na podglądzie: wszyscy. Cały kadr, potem okna w pełnej ostrości: tam, gdzie kogoś podejrzewa, i po kolei reszta obrazu.
 let view={};
-// `tell`: na wideo oddaje ludzi od razu po każdym wycinku, a kwadraty prowadzi dalej śledzenie; `near` to ich obecne miejsca.
-async function every(f,skip,key,tell,near){
+// Wideo: w każdym przebiegu szybki przegląd całego kadru, a potem jedno lub dwa miejsca z bliska.
+async function crowd(f,skip,key,tell,near){
+  if(view.key!==key)view={key,seen:[],turn:0,pass:0,dull:[]};
+  const ok=other(f,skip),turn=view.pass++,on=scale(f,near.on),say=(l,maybe)=>l.length&&tell(scale(f,l,-1),maybe),all=(await rough(f,.04,true)).filter(ok),taken=new Set(),sure=[],check=[],fresh=[];
+  // Znani już ludzie: kogo przegląd znów widzi, ten zostaje; resztę (i co trzeciego z widzianych) sprawdza model „żywy człowiek”
+  on.forEach((o,i)=>{const b=all.filter(b=>!taken.has(b)).sort((a,b)=>iou(b,o)-iou(a,o))[0];
+    if(b&&iou(b,o)>.35){taken.add(b);if(b[4]>.15&&(i+turn)%3)sure.push(b);else check.push(b)}else check.push([o[0],o[1],o[2],o[3],.12])});
+  say(sure);
+  // Nowi: najpierw najpewniejsi. Miejsce dwa razy odrzucone czeka, żeby nie zabierać czasu innym.
+  view.dull=view.dull.filter(d=>d[5]>turn);const dull=scale(f,view.dull);
+  const left=all.filter(b=>!taken.has(b)&&on.every(o=>iou(b,o)<.35)&&(b[4]>.3||dull.every(o=>iou(b,o)<.7)));
+  say(left.filter(b=>b[4]>.2),true); // kto się rusza, ten dostaje kwadrat od razu
+  const rate=await alive(f,check,WIDE,0,6),old=rate.filter(b=>b[4]>=.3),lost=rate.filter(b=>b[4]<.3);say(old);
+  for(let i=0;i<Math.min(left.length,64);i+=16){const g=left.slice(i,i+16),h=await alive(f,g,WIDE,.6,4);fresh.push(...h);say(h);
+    view.dull.push(...scale(f,g.filter(b=>h.every(q=>q[0]!==b[0]||q[1]!==b[1])),-1).map(b=>[...b.slice(0,5),turn+3]))}
+  // Z bliska: tam, gdzie coś się rusza bez kwadratu, i na zmianę w kolejnych skupiskach ludzi
+  const q=slow<150?640:448,done=[],known=[...sure,...old,...fresh];
+  if(slow>250&&turn&1); // wolny telefon: co drugi przebieg tylko szybki przegląd, żeby kwadraty nie zostawały w tyle
+  else if(Math.max(f.w,f.h)>770){
+    const room=slow<150?5:Math.max(1,Math.min(3,Math.round(900/(slow*1.36)))),spots=scale(f,near.moves).filter(b=>known.every(k=>part(b,k)<.5));
+    const herd=[];for(const b of [...known,...left].filter(b=>b[3]-b[1]<q*.8)){const w=around(f,b,q);if(herd.every(h=>part([h[0],h[1],h[0]+h[2],h[1]+h[3]],[w[0],w[1],w[0]+w[2],w[1]+w[3]])<.6))herd.push(w)}
+    if(spots.length)done.push(around(f,spots[turn%spots.length],q));
+    for(let i=0;i<herd.length&&done.length<room;i++)done.push(herd[view.turn++%herd.length]);
+    if(!done.length)done.push([0,0,f.w,f.h]);
+    for(const o of done){const p=(await people(f,o,o[2]===f.w?640:q)).filter(ok),h=[];const n=p.filter(b=>known.every(k=>iou(b,k)<.45||!h.push(k)));const g=await alive(f,n,MIX,REAL,6);known.push(...g);say(g)}
+  }else say((await alive(f,(await people(f,[0,0,f.w,f.h],640)).filter(b=>ok(b)&&known.every(k=>iou(b,k)<.45)),MIX,REAL,6)));
+  return {boxes:[],looked:scale(f,lost,-1).map(b=>[b[0]-.004,b[1]-.004,b[2]+.004,b[3]+.004,0,b[4]<.12])};
+}
+async function every(f,skip,key){
   if(view.key!==key)view={key,seen:[],turn:0,pass:0};
-  const ok=other(f,skip),big=Math.max(f.w,f.h)>770,quick=slow<150,q=tell&&!quick?448:640; // jeden wycinek 640 trwa ok. 2,8 raza dłużej niż próbny 384
-  // Na wideo krótkie przebiegi: raz cały kadr, dwa razy same wycinki, żeby nowi ludzie nie czekali na kwadrat.
-  const rest=tell&&big&&!quick&&view.pass++%3!==0,room=!big?0:!tell?Math.max(2,Math.min(12,Math.round(2500/(slow*2.8)))):quick?6:rest?Math.max(2,Math.min(8,Math.round(1500/(slow*1.36)))):0;
-  const whole=rest?[]:await people(f,[0,0,f.w,f.h],640,big?.12:FIND);let all=whole.filter(b=>b[4]>=FIND),done=[];
-  const sent=[],give=async l=>{const c=l.filter(b=>ok(b)&&sent.every(q=>iou(b,q)<.5&&part(b,q)<.85)).slice(0,60);if(!c.length)return;const h=await alive(f,c);sent.push(...h);if(h.length)tell(scale(f,h,-1))};
-  if(tell&&!rest)await give(all);
+  const ok=other(f,skip),big=Math.max(f.w,f.h)>770,q=640; // jeden wycinek 640 trwa ok. 2,8 raza dłużej niż próbny 384
+  const room=big?Math.max(2,Math.min(12,Math.round(2500/(slow*2.8)))):0;
+  const whole=await people(f,[0,0,f.w,f.h],640,big?.12:FIND);let all=whole.filter(b=>b[4]>=FIND),done=[];
   if(big&&room){
     const cells=[],nx=Math.ceil((f.w-q*.15)/(q*.85)),ny=Math.ceil((f.h-q*.15)/(q*.85));
     for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){const l=nx>1?Math.round(x*(f.w-q)/(nx-1)):0,t=ny>1?Math.round(y*(f.h-q)/(ny-1)):0;cells.push([l,t,Math.min(q,f.w-l),Math.min(q,f.h-t)])}
     if(cells.length<=room)done=cells;
     else{
       const pick=(left,n)=>{left=left.filter(ok);for(const o of done)left=left.filter(outside(o));while(left.length&&n-->0&&done.length<room){const o=around(f,left[0],q);done.push(o);left=left.slice(1).filter(outside(o))}};
-      if(tell){ // najpierw nowy ruch, potem na zmianę: ktoś już prowadzony albo kolejny kawałek kadru
-        const l=scale(f,near.on),i=l.length?view.turn%l.length:0;pick(scale(f,near.moves),Math.max(1,room-1));
-        if(view.pass&1)pick([...l.slice(i),...l.slice(0,i)],1);view.turn++;
-        if(done.length<room&&room>2)pick(await rough(f,.05),room-done.length-1);
-      }else pick([...whole,...scale(f,view.seen),...await rough(f,.05)].sort((a,b)=>b[4]-a[4]),room-1);
+      pick([...whole,...scale(f,view.seen),...await rough(f,.05)].sort((a,b)=>b[4]-a[4]),room-1);
       while(done.length<room)done.push(cells[view.turn++%cells.length]);
     }
-    for(const o of done){const p=await people(f,o,q);if(tell)await give(p);else all.push(...p)}
+    for(const o of done){const p=await people(f,o,q);all.push(...p)}
   }
-  if(tell)return {boxes:[],looked:[...rest?[]:[[0,0,1,1,.09]],...done.map(([l,t,w,h])=>[l/f.w,t/f.h,(l+w)/f.w,(t+h)/f.h,0])]};
   const hit=await alive(f,best(all).filter(ok).slice(0,80));
+  // szybki przegląd całego zdjęcia dorzuca tych, których wycinki nie objęły
+  hit.push(...await alive(f,(await rough(f,.06,true)).filter(b=>ok(b)&&hit.every(q=>iou(b,q)<.4&&part(b,q)<.7)).slice(0,60),WIDE,.65));
   // miejsca nieobejrzane tym razem z bliska: zostają poprzednie wyniki, najwyżej przez trzy przebiegi
   const old=big?view.seen.filter(b=>b[5]<3&&done.every(o=>outside(o)(scale(f,[b])[0]))).map(b=>[...b.slice(0,5),b[5]+1]):[];
   const now=scale(f,hit,-1).map(b=>[...b,0]);view.seen=[...now,...old.filter(b=>now.every(q=>iou(b,q)<.3))];
@@ -2257,7 +2293,7 @@ async function every(f,skip,key,tell,near){
 const iou=(a,b)=>{const i=Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));return i/((a[2]-a[0])*(a[3]-a[1])+(b[2]-b[0])*(b[3]-b[1])-i)};
 
 // łączna ocena: wykrycie, prawdziwość, przesunięcie
-const MIX=[2.4,.98,-.39];
+const MIX=[2.4,.98,-.39],WIDE=[1.14,1.1,0]; // dla people-find i dla szybkiego przeglądu całego kadru
 let used=0;
 const get=async(u,sig)=>{const r=await fetch(u,{signal:sig});if(!r.ok)throw Error('http '+r.status);return r};
 const last=new Map();
@@ -2340,7 +2376,7 @@ function decode(codec,data,description){
 }
 // Pobieranie i model działają w osobnych wątkach: liczący model blokowałby zwalnianie pamięci po wideo.
 onmessage=async({data:m})=>{
-  if(m.model){try{looks=m.looks||4;await start(m.model,m.gpu);postMessage({up:true})}catch(e){postMessage({up:false,err:String(e)})}return}
+  if(m.model){try{looks=m.looks||4;side=m.side||1920;halves=!m.roomy;await start(m.model,m.gpu);postMessage({up:true})}catch(e){postMessage({up:false,err:String(e)})}return}
   if(m.clock){setInterval(()=>postMessage({tick:1}),1000);return}
   if(m.frame){try{const r=await find(m.frame,m);postMessage({id:m.id,...(r.boxes?r:{boxes:r})})}catch(e){postMessage({id:m.id,err:String(e)})}return}
   const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
@@ -2378,6 +2414,7 @@ const TRACK=(()=>{
   function filled(f,bg,W,H,t){
     let s=0;const o=grab(f,W,H,t.x,t.y,t,t.a).slice(),b=grab(bg,W,H,t.x,t.y,t,t.a);for(let i=0;i<o.length;i++)s+=t.k[i]*Math.min(1,Math.abs(o[i]-b[i])/22);return s;
   }
+  const stirs=(f,bg,W,H,b)=>filled(f,bg,W,H,start(f,W,H,b))>.35; // czy w tym miejscu jest coś, czego nie ma w pustym tle
   function check(f,bg,W,H,t,dt){
     const v=filled(f,bg,W,H,t);t.f??=v;t.f=Math.max(t.f*(1-dt*.05),v);
     t.none=t.f>.3&&v<t.f*.55?(t.none||0)+dt:0;return t;
@@ -2398,7 +2435,7 @@ const TRACK=(()=>{
     }else{t.x+=t.vx*dt;t.y+=t.vy*dt;t.vx*=.97;t.vy*=.97;t.miss+=dt} // zasłonięty: idzie dalej tak, jak szedł
     return t;
   }
-  return {start,step,check,ground};
+  return {start,step,check,ground,stirs};
 })();
 if(typeof module!=='undefined')module.exports=TRACK;
 if(typeof module==='undefined'){
@@ -2448,9 +2485,10 @@ if(typeof module==='undefined'){
     hist.push({t,f,s:live.map(q=>[q.id,box(q),q.vx,q.vy])});
   }
   // Nowe wykrycie: od klatki, na której je widać, do teraz
-  function join(b,t){
+  // `maybe`: model wskazał postać, ale nie sprawdził jeszcze, czy to nie posąg. Jeśli się rusza, to nim nie jest.
+  function join(b,t,maybe){
     const k=hist.findIndex(h=>h.t>=t-1);if(k<0||hist[k].t>t+400)return;
-    const h=hist[k],q=TRACK.start(h.f,W,H,b);let m=null,best=0;
+    const h=hist[k];if(maybe&&(!bg||t-age<2500||!TRACK.stirs(h.f,bg,W,H,b)))return;const q=TRACK.start(h.f,W,H,b);let m=null,best=0;
     for(const s of h.s){const v=got.has(s[0])?0:like(s[1],b);if(v>best){best=v;m=s}}
     if(m){q.vx=m[2];q.vy=m[3]}
     for(let i=k+1;i<hist.length;i++){TRACK.step(hist[i].f,W,H,q,(hist[i].t-hist[i-1].t)/1000);if(q.miss>1.2)break}
@@ -2462,20 +2500,21 @@ if(typeof module==='undefined'){
   }
   // Koniec przeglądu: kogo model nie potwierdził, choć patrzył w to miejsce, ten znika
   function close(t,looked){
-    const h=hist.find(h=>h.t>=t-1);if(h)for(const s of h.s){if(got.has(s[0]))continue;const q=live.find(z=>z.id===s[0]),b=s[1];
-      if(q&&looked.some(([x,y,X,Y,min])=>b[0]>=x-.002&&b[1]>=y-.002&&b[2]<=X+.002&&b[3]<=Y+.002&&b[3]-b[1]>min)&&(++q.bad>1||q.n<2))live=live.filter(z=>z!==q)}
+    const h=hist.find(h=>h.t>=t-1);if(h)for(const s of h.s){if(got.has(s[0]))continue;const q=live.find(z=>z.id===s[0]),b=s[1].map(v=>Math.max(0,Math.min(1,v)));
+      const e=q&&looked.filter(([x,y,X,Y,min])=>b[0]>=x-.002&&b[1]>=y-.002&&b[2]<=X+.002&&b[3]<=Y+.002&&b[3]-b[1]>min);
+      if(e?.length&&(e.some(l=>l[5])||++q.bad>1||q.n<2))live=live.filter(z=>z!==q)}
     got.clear();
   }
   const turn=()=>new Promise(r=>setTimeout(r));
   async function work(){
     if(on)return;on=true;
-    while(queue.length){const j=queue.shift();if(j.b)join(j.b,j.t);else close(j.t,j.looked);if(hist.length)post(hist[hist.length-1].t);await turn()}
+    while(queue.length){const j=queue.shift();if(j.b)join(j.b,j.t,j.maybe);else close(j.t,j.looked);if(hist.length)post(hist[hist.length-1].t);await turn()}
     on=false;
   }
   onmessage=async({data:m})=>{
     if(m.key!==key){key=m.key;clear()}
     if(m.img){let f;try{f=await gray(m.img)}catch{m.img.close?.();return postMessage({idle:1})}if(m.key===key){next(f,m.t);if(m.pin)hist[hist.length-1].pin=1;post(m.t)}postMessage({idle:1});return}
-    for(const b of m.boxes||[])queue.push({b,t:m.t});if(m.looked)queue.push({t:m.t,looked:m.looked});work();
+    for(const b of m.boxes||[])queue.push({b,t:m.t,maybe:m.maybe});if(m.looked)queue.push({t:m.t,looked:m.looked});work();
   };
 }
 </script>
@@ -2690,7 +2729,7 @@ function hire(gpu){
     else if(!team.length){why=/model|fetch/.test(r.err)?'Nie udało się pobrać modelu do szukania ludzi. Odśwież stronę.':'Ta przeglądarka nie potrafi szukać ludzi na kamerach.';fresh()}
   };
   w.onerror=()=>{if(!w.up)w.born({up:false,err:'wątek'})};
-  w.postMessage({model:new URL('people.onnx',location.href).href,gpu,looks:phone&&!gpu?2:4});
+  w.postMessage({model:new URL('people.onnx',location.href).href,gpu,looks:phone&&!gpu?2:4,side:crashes?1280:1920,roomy:!crashes&&navigator.deviceMemory>=8}); // po awarii szybki przegląd na mniejszym obrazie, żeby oszczędzić pamięć
 }
 // Karta graficzna: jeden szybki model. Bez niej kilka na procesorze, a na telefonie jeden, bo każdy zajmuje ok. 300 MB.
 function crew(gpu){
@@ -2761,7 +2800,7 @@ function frames(m,el){
       let q;try{q=f.clone()}catch{f.close();return}search=true;const t=now;
       look({skip:skip(),key:m.cam[4],live:true,near:near()},r=>{
         if(!r.part){search=false;last=performance.now()}if(!here())return;
-        guide.postMessage({key,t,boxes:(r.boxes||[]).filter(b=>moving(m,b)),looked:r.part?null:r.looked||[]});
+        guide.postMessage({key,t,maybe:r.maybe,boxes:(r.boxes||[]).filter(b=>moving(m,b)),looked:r.part?null:r.looked||[]});
       },q);
     }
     free=false;sent=now;guide.postMessage({key,img:f,t:now,pin:seek},[f]);
