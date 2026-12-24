@@ -45,7 +45,7 @@ def T(pts):
 
 # ---------------- materials
 M = {}
-M['skin'] = toon('skora', (0.66, 0.62, 0.80), shade=0.36, gloss=0.0)
+M['skin'] = toon('skora', (0.56, 0.52, 0.72), shade=0.30, gloss=0.0)
 M['dress'] = toon('suknia', (0.07, 0.05, 0.12), shade=0.75, gloss=0.4, glossy_size=0.07)
 M['frill'] = toon('falbany', (0.24, 0.17, 0.34), shade=0.7, gloss=0.2)
 M['belt'] = toon('gorset_pas', (0.16, 0.10, 0.22), shade=0.7, gloss=0.5, glossy_size=0.05)
@@ -71,8 +71,8 @@ M['pants'] = toon('spodnie', (0.10, 0.06, 0.14), shade=0.75, gloss=0.3, glossy_s
 M['boots'] = toon('kozaki', (0.03, 0.025, 0.04), shade=0.8, gloss=0.6, glossy_size=0.05)
 M['gold'] = toon('zloto', (0.95, 0.70, 0.25), shade=0.7, gloss=0.6, glossy_size=0.05)
 hands = np.abs(co_t[:, 0]) > 0.66
-jk = (co_t[:, 2] > 1.02) & (co_t[:, 2] < 1.60) & ~hands
-jacket = put(shell_from_body(body, co_t, 'kurtka', jk, 0.0085), 'jacket')
+jk = (co_t[:, 2] > 1.02) & (co_t[:, 2] < 1.632) & ~hands
+jacket = put(shell_from_body(body, co_t, 'kurtka', jk, 0.019), 'jacket')
 pk = (co_t[:, 2] > 0.36) & (co_t[:, 2] < 1.08) & ~((np.abs(co_t[:, 0]) > 0.20) & (co_t[:, 2] > 1.0))
 pants = put(shell_from_body(body, co_t, 'spodnie', pk, 0.006), 'pants')
 bk = (co_t[:, 2] < 0.42)
@@ -113,16 +113,16 @@ for sx in (1, -1):
     def disc(name, r, y, sxz=(1, 1), key='iris', dx=0.0, dz=0.0):
         bpy.ops.mesh.primitive_circle_add(vertices=32, radius=r, fill_type='NGON', location=(0.045 * sx + dx, y, 1.800 + dz), rotation=(math.radians(90), 0, 0))
         o = bpy.context.object; o.name = name; o.scale = (sxz[0], 1, sxz[1]); return put(o, key)
-    face.append(disc('teczowka_obw', 0.0195, -0.1168, (0.9, 1.2), 'pupil', dx=0.002 * sx))
-    face.append(disc('teczowka', 0.0160, -0.1172, (0.9, 1.2), 'iris', dx=0.002 * sx))
+    face.append(disc('teczowka_obw', 0.0195, -0.1168, (0.85, 1.35), 'pupil', dx=0.002 * sx, dz=-0.002))
+    face.append(disc('teczowka', 0.0160, -0.1172, (0.85, 1.35), 'iris', dx=0.002 * sx, dz=-0.002))
     face.append(disc('zrenica', 0.0052, -0.1176, (0.42, 2.3), 'pupil', dx=0.002 * sx))
     face.append(disc('blysk', 0.0040, -0.1180, (1, 1), 'shine', dx=-0.004 * sx, dz=0.007))
     face.append(disc('blysk2', 0.0020, -0.1180, (1, 1), 'shine', dx=0.008 * sx, dz=-0.008))
-    lash = [(0.016 * sx, -0.121, 1.810), (0.040 * sx, -0.121, 1.826), (0.064 * sx, -0.111, 1.822), (0.080 * sx, -0.100, 1.832)]
-    face.append(put(mlib.tube('rzesy', lash, 0.0042, 0.0010), 'lash'))
+    lash = [(0.014 * sx, -0.121, 1.808), (0.038 * sx, -0.122, 1.822), (0.062 * sx, -0.113, 1.818), (0.080 * sx, -0.101, 1.830)]
+    face.append(put(mlib.tube('rzesy', lash, 0.0062, 0.0012), 'lash'))
     face.append(put(mlib.tube('rzesa', [(0.066 * sx, -0.109, 1.822), (0.078 * sx, -0.104, 1.820), (0.086 * sx, -0.097, 1.826)], 0.002, 0.0005), 'lash'))
     face.append(put(mlib.tube('rzesy_dol', [(0.026 * sx, -0.119, 1.786), (0.045 * sx, -0.117, 1.784), (0.062 * sx, -0.110, 1.790)], 0.0012, 0.0006), 'lash'))
-    face.append(put(mlib.tube('brew', [(0.020 * sx, -0.125, 1.858), (0.045 * sx, -0.122, 1.866), (0.072 * sx, -0.110, 1.862)], 0.0016, 0.0007), 'lash'))
+    face.append(put(mlib.tube('brew', [(0.020 * sx, -0.125, 1.864), (0.045 * sx, -0.122, 1.872), (0.072 * sx, -0.110, 1.862)], 0.0015, 0.0006), 'lash'))
     # fin ears
     fin_root = np.array([0.122 * sx, -0.01, 1.785])
     spines = [fin_root + np.array([0.075 * sx, 0.045, 0.06]), fin_root + np.array([0.085 * sx, 0.07, 0.0]), fin_root + np.array([0.06 * sx, 0.06, -0.055])]
@@ -134,6 +134,9 @@ for sx in (1, -1):
     md = fin.modifiers.new('sol', 'SOLIDIFY'); md.thickness = 0.003; put(fin, 'fin'); face.append(fin)
     for sp in spines: face.append(put(mlib.tube('kolec', [tuple(fin_root), tuple(sp)], 0.0025, 0.0008), 'tent'))
 lips = put(mlib.sphere('usta', (0, -0.137, 1.708), (0.013, 0.004, 0.0042), seg=16), 'lips'); face.append(lips)
+M['blush'] = toon('rumieniec', (0.78, 0.45, 0.62), shade=0.5, gloss=0.0)
+for sx in (1, -1):
+    face.append(put(mlib.sphere('rumieniec', (0.058 * sx, -0.112, 1.760), (0.016, 0.004, 0.007), seg=16), 'blush'))
 fang = put(mlib.cone('kiel', (0.007, -0.1385, 1.703), 0.0018, 0.0, 0.006, rot=(math.radians(180), 0, 0), verts=8), 'sclera'); face.append(fang)
 for o in face:
     if o.type == 'MESH':
@@ -180,12 +183,15 @@ bm = bmesh.new(); bm.from_mesh(cap.data)
 cut = [v for v in bm.verts if (v.co.y * 0.158 < -0.06 * 0.158 and v.co.z < 0.62) or v.co.z < -0.25]
 bmesh.ops.delete(bm, geom=cut, context='VERTS'); bm.to_mesh(cap.data); bm.free()
 put(cap, 'hair'); hair.append(cap)
-# bangs: wide overlapping side-swept clumps with soft points, varied lengths
-for i, (x0, L, sw, wd) in enumerate([(-0.10, 0.075, 0.02, 0.085), (-0.066, 0.110, 0.03, 0.095), (-0.030, 0.090, 0.035, 0.09),
-                                      (0.004, 0.125, 0.04, 0.10), (0.040, 0.100, 0.035, 0.09), (0.075, 0.115, 0.03, 0.085), (0.105, 0.08, 0.02, 0.07)]):
-    root = np.array([x0 * 0.85, -0.095, 1.94])
-    pts = [root, root + np.array([sw * 0.3, -0.04, -0.025]), root + np.array([sw * 0.7, -0.05, -L * 0.55]), root + np.array([sw, -0.042, -L])]
-    hair.append(put(ribbon('grzywka', pts, wd, wd * 0.7, C, thick=0.016), 'hair'))
+# bangs: a full fringe of overlapping, side-swept clumps with soft points (front and second layer)
+for layer, (zr, yoff, nb) in enumerate(((1.925, -0.098, 9), (1.940, -0.080, 7))):
+    for i in range(nb):
+        x0 = -0.115 + i * (0.23 / (nb - 1))
+        L = (0.105 + 0.03 * math.sin(i * 2.1 + layer)) * (0.85 if layer else 1.0)
+        sw = 0.03 + 0.012 * math.cos(i)
+        root = np.array([x0 * 0.85, yoff + 0.02 * (x0 / 0.115) ** 2, zr - 0.03 * (x0 / 0.115) ** 2])
+        pts = [root - np.array([0, -0.03, -0.035]), root, root + np.array([sw * 0.3, -0.045, -0.025]), root + np.array([sw * 0.7, -0.055, -L * 0.55]), root + np.array([sw, -0.046, -L])]
+        hair.append(put(ribbon('grzywka', pts, 0.075, 0.05, C, thick=0.022), 'hair'))
 # side locks framing the face down to the chest, slight curl
 for sx in (1, -1):
     for k, (dz, wv) in enumerate(((0.40, 0.06), (0.30, 0.05))):
@@ -195,8 +201,8 @@ for sx in (1, -1):
         hair.append(put(ribbon('pasmo', pts, wv * 1.4, 0.04, C, thick=0.016, wave=0.15), 'hair'))
 # long back hair: wide ribbons from the crown down the back; each ends in a tentacle with suckers
 tentacles = []
-for i in range(9):
-    az = math.radians(-112 + i * 28)
+for i in range(13):
+    az = math.radians(-118 + i * 19.7)
     side = math.sin(az)
     root = C + 0.12 * np.array([math.sin(az) * 0.9, math.cos(az) * 0.6 + 0.45, 0.85])
     length = 0.58 + 0.07 * math.cos(i * 1.7)
@@ -204,7 +210,7 @@ for i in range(9):
     for k in range(1, 6):
         t = k / 5
         pts.append(root + np.array([side * (0.10 + 0.08 * t) + 0.025 * math.sin(t * 5 + i), 0.10 + 0.04 * t, -0.06 - length * t]))
-    hair.append(put(ribbon('wlosy_tyl', pts, 0.115, 0.07, C + np.array([0, 0.0, -0.4]), thick=0.02, sharp=False, wave=0.1), 'hair'))
+    hair.append(put(ribbon('wlosy_tyl', pts, 0.14, 0.085, C + np.array([0, 0.0, -0.4]), thick=0.026, sharp=False, wave=0.1), 'hair'))
     e = np.array(pts[-1]); d = 1 if side >= 0 else -1
     tp = [e]
     for k in range(1, 9):

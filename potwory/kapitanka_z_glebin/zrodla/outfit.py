@@ -55,10 +55,14 @@ def shell_from_body(body, co_tpose, name, keep, push):
     bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table()
     drop = [v for v in bm.verts if not keep[v.index]]
     bmesh.ops.delete(bm, geom=drop, context='VERTS')
-    bm.normal_update()
-    for v in bm.verts: v.co += v.normal * push
     bm.to_mesh(me); bm.free()
     for p in me.polygons: p.use_smooth = True
+    # smooth the creases first, then push out along the new normals (so the body never pokes through)
+    md = ob.modifiers.new('gladz', 'SMOOTH'); md.factor = 0.35; md.iterations = 3
+    bpy.context.view_layer.objects.active = ob; ob.select_set(True); bpy.ops.object.modifier_apply(modifier='gladz'); ob.select_set(False)
+    bm = bmesh.new(); bm.from_mesh(me); bm.normal_update()
+    for v in bm.verts: v.co += v.normal * (push + 0.007)
+    bm.to_mesh(me); bm.free()
     return ob
 
 def radial_slice(pts2, n=96):
