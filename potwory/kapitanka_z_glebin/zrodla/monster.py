@@ -31,6 +31,7 @@ _hw = [np.abs(cb[_tor & (np.abs(cb[:, 2] - z) < 0.006), 0]).max() for z in _zs]
 waist_z = float(_zs[int(np.argmin(_hw))])
 knee_z = mapped((np.abs(co_t[:, 2] - 0.50) < 0.01))[2]
 L_ = dict(waist=waist_z, H=1.0)
+import bake_tex; print('seams', bake_tex.mark_body_seams(body, co_t))
 set_co(body, pose_arms(cb, 62.0, sh=(abs(shoulder_new[0]), shoulder_new[2]), zmin=shoulder_new[2] - 0.17))
 set_co(head, bighead(get_co(head)))
 print('neck', neck_new.round(3), 'shoulder', shoulder_new.round(3), 'waist', round(waist_z, 3), 'knee', round(knee_z, 3))
@@ -66,13 +67,17 @@ def put(ob, key):
 parts = {'body': [], 'outline': []}
 put(body, 'skin'); parts['outline'] += [body, head]
 def face_material():
+    from PIL import Image as _I
+    t = _I.open(os.path.join(HERE, 'face_tex.png')).convert('RGBA')
+    srgb = lambda c: c * 12.92 if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055
+    base = _I.new('RGBA', t.size, tuple(int(255 * srgb(c)) for c in SKIN) + (255,))
+    path = os.path.join(OUT, 'tekstury', 'twarz_tekstura.png'); os.makedirs(os.path.dirname(path), exist_ok=True)
+    _I.alpha_composite(base, t).convert('RGB').save(path)
     m = bpy.data.materials.new('skora_twarz'); m.use_nodes = True; N = m.node_tree.nodes; L = m.node_tree.links
     bsdf = N['Principled BSDF']; bsdf.inputs['Roughness'].default_value = 0.55; bsdf.inputs['Specular IOR Level'].default_value = 0.3
     bsdf.inputs['Subsurface Weight'].default_value = 0.12; bsdf.inputs['Subsurface Radius'].default_value = (0.9, 0.5, 0.6); bsdf.inputs['Subsurface Scale'].default_value = 0.01
-    tx = N.new('ShaderNodeTexImage'); tx.image = bpy.data.images.load(os.path.join(HERE, 'face_tex.png')); tx.extension = 'CLIP'
-    uv = N.new('ShaderNodeUVMap'); uv.uv_map = 'makijaz'; L.new(uv.outputs[0], tx.inputs[0])
-    mx = N.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.inputs['A'].default_value = (*SKIN, 1)
-    L.new(tx.outputs['Alpha'], mx.inputs['Factor']); L.new(tx.outputs['Color'], mx.inputs['B']); L.new(mx.outputs['Result'], bsdf.inputs['Base Color'])
+    tx = N.new('ShaderNodeTexImage'); tx.image = bpy.data.images.load(path); tx.extension = 'EXTEND'
+    uv = N.new('ShaderNodeUVMap'); uv.uv_map = 'makijaz'; L.new(uv.outputs[0], tx.inputs[0]); L.new(tx.outputs['Color'], bsdf.inputs['Base Color'])
     return m
 me = head.data; uvl = me.uv_layers.new(name='makijaz'); me.uv_layers.active = uvl
 Hc = get_co(head); Ho = neck_base + (Hc - neck_new) / HS
@@ -123,7 +128,7 @@ for z in bz:
     sl = _front(z, 0.03, 0.16); fy.append(sl[:, 1].min() if len(sl) else np.nan)
 fy = np.array(fy); ok = ~np.isnan(fy); fy = np.interp(bz, bz[ok], fy[ok])
 bust_z = float(bz[np.argmin(fy)])
-w = np.clip(1 - np.abs(Jc[:, 0]) / 0.075, 0, 1) * np.exp(-((Jc[:, 2] - bust_z) / 0.07) ** 2) * (Jc[:, 1] < -0.02)
+w = np.clip(1 - np.abs(Jc[:, 0]) / 0.06, 0, 1) * np.exp(-((Jc[:, 2] - bust_z) / 0.06) ** 2) * (Jc[:, 1] < -0.02) / (1 + np.exp(-(Jc[:, 2] - (bust_z - 0.02)) / 0.008))
 target = np.interp(Jc[:, 2], bz, fy) - 0.026
 Jc[:, 1] = np.where(w > 0, Jc[:, 1] + (np.minimum(Jc[:, 1], target) - Jc[:, 1]) * np.clip(w * 1.6, 0, 1), Jc[:, 1])
 set_co(jacket, Jc)
@@ -190,6 +195,20 @@ for z in np.linspace(L_['waist'] + 0.05, 1.52, 6):
     sl = Jc[(np.abs(Jc[:, 2] - z) < 0.01) & (np.abs(Jc[:, 0]) < 0.02)]
     if len(sl):
         parts['outline'].append(put(mlib.sphere('guzik', (0.0, sl[:, 1].min() - 0.004, z), (0.011, 0.006, 0.011), seg=12), 'gold'))
+# full-skin body for other outfits and animations: a complete copy before the hidden skin is removed
+full_body = body.copy(); full_body.data = body.data.copy(); full_body.name = 'cialo_pelne'
+bpy.context.collection.objects.link(full_body); full_body.hide_render = True
+def _g(d, s_): return np.exp(-(d / s_) ** 2)
+ax_ = np.abs(co_t[:, 0])
+pink = np.clip(0.9 * _g(co_t[:, 2] - 0.50, 0.035) * (co_t[:, 1] < -0.02)                            # knees
+               + 0.8 * _g(ax_ - 0.47, 0.03) * (co_t[:, 1] > 0.0) * (co_t[:, 2] > 1.38)               # elbows
+               + 0.7 * _g(ax_ - 0.755, 0.012) * (co_t[:, 2] > 1.50) * (ax_ > 0.70)                   # knuckles
+               + 0.6 * _g(co_t[:, 2] - 0.02, 0.03) * (co_t[:, 1] > 0.03), 0, 1)                    # heels
+nails = ((ax_ > 0.822) & (co_t[:, 2] > 1.497)) | ((co_t[:, 2] < 0.035) & (co_t[:, 1] < -0.115) & (co_t[:, 2] > 0.012))
+attr = full_body.data.color_attributes.new('detal', 'FLOAT_COLOR', 'POINT')
+SK = np.array(SKIN); PK = np.array([0.78, 0.50, 0.70]); NL = np.array([0.55, 0.38, 0.72])
+cols = SK[None] * (1 - pink[:, None]) + PK[None] * pink[:, None]; cols[nails] = NL
+attr.data.foreach_set('color', np.hstack([cols, np.ones((len(cols), 1))]).astype(np.float32).ravel())
 # remove the skin hidden under the clothes (as in game models): nothing can poke through
 covered = jk | pk | bk | gk
 import bmesh as _bm
@@ -202,35 +221,24 @@ print('hidden skin removed', len(dead))
 face = []
 EYE_C = np.array([0.0565, -0.066, 1.7770]); EYE_R = 0.0290; IRIS_C = np.array([0.0560, 1.7760]); IRIS_R = 0.0138
 def eye_material():
+    from PIL import Image as _I
+    n = 512; yy, xx = np.mgrid[0:n, 0:n]; u = (xx + 0.5) / n * 2 - 1; v = 1 - (yy + 0.5) / n * 2
+    r = np.sqrt(u ** 2 + v ** 2) / 0.5            # 1.0 at the iris edge
+    stops = [(0.00, (0.45, 0.20, 0.02)), (0.30, (0.85, 0.48, 0.04)), (0.62, (1.00, 0.80, 0.18)), (0.86, (0.62, 0.30, 0.04)),
+             (0.95, (0.10, 0.04, 0.03)), (1.00, (0.10, 0.04, 0.03)), (1.04, (0.97, 0.95, 0.92)), (9.0, (0.97, 0.95, 0.92))]
+    P = np.array([s_[0] for s_ in stops]); C = np.array([s_[1] for s_ in stops])
+    col = np.stack([np.interp(r, P, C[:, k]) for k in range(3)], -1)
+    slit = np.clip((np.sqrt((u * 3.2) ** 2 + v ** 2) / 0.5 - 0.52) / 0.06, 0, 1)[..., None]
+    col = col * slit + np.array([0.02, 0.01, 0.02]) * (1 - slit)
+    srgb = np.where(col <= 0.0031308, col * 12.92, 1.055 * np.power(col, 1 / 2.4) - 0.055)
+    path = os.path.join(OUT, 'tekstury', 'oko_tekstura.png'); os.makedirs(os.path.dirname(path), exist_ok=True)
+    _I.fromarray((np.clip(srgb, 0, 1) * 255).astype(np.uint8)).save(path)
     m = bpy.data.materials.new('oko'); m.use_nodes = True; N = m.node_tree.nodes; L = m.node_tree.links
     bsdf = N['Principled BSDF']; bsdf.inputs['Roughness'].default_value = 0.08; bsdf.inputs['Specular IOR Level'].default_value = 0.6
-    uv = N.new('ShaderNodeUVMap'); uv.uv_map = 'teczowka'; sep = N.new('ShaderNodeSeparateXYZ'); L.new(uv.outputs[0], sep.inputs[0])
-    ln = N.new('ShaderNodeVectorMath'); ln.operation = 'LENGTH'; L.new(uv.outputs[0], ln.inputs[0])
-    ramp = N.new('ShaderNodeValToRGB'); L.new(ln.outputs['Value'], ramp.inputs[0]); R = ramp.color_ramp; R.interpolation = 'EASE'
-    stops = [(0.00, (0.45, 0.20, 0.02)), (0.30, (0.85, 0.48, 0.04)), (0.62, (1.00, 0.80, 0.18)), (0.86, (0.62, 0.30, 0.04)),
-             (0.95, (0.10, 0.04, 0.03)), (1.00, (0.10, 0.04, 0.03)), (1.04, (0.97, 0.95, 0.92))]
-    R.elements[0].position, R.elements[0].color = stops[0][0], (*stops[0][1], 1)
-    R.elements[1].position, R.elements[1].color = stops[-1][0] / 1.1, (*stops[-1][1], 1)
-    for pos, c in stops[1:-1]:
-        e = R.elements.new(pos / 1.1); e.color = (*c, 1)
-    R.elements[0].position = 0.0
-    for e in R.elements: pass
-    mul = N.new('ShaderNodeMath'); mul.operation = 'MULTIPLY'; mul.inputs[1].default_value = 1 / 1.1
-    L.new(ln.outputs['Value'], mul.inputs[0]); L.new(mul.outputs[0], ramp.inputs[0])
-    # pupil: a narrow vertical slit with a rounded middle
-    sx_ = N.new('ShaderNodeMath'); sx_.operation = 'MULTIPLY'; sx_.inputs[1].default_value = 3.2; L.new(sep.outputs['X'], sx_.inputs[0])
-    cmb = N.new('ShaderNodeCombineXYZ'); L.new(sx_.outputs[0], cmb.inputs['X']); L.new(sep.outputs['Y'], cmb.inputs['Y'])
-    pl = N.new('ShaderNodeVectorMath'); pl.operation = 'LENGTH'; L.new(cmb.outputs[0], pl.inputs[0])
-    pr = N.new('ShaderNodeMapRange'); pr.inputs['From Min'].default_value = 0.52; pr.inputs['From Max'].default_value = 0.58
-    L.new(pl.outputs['Value'], pr.inputs['Value'])
-    mixc = N.new('ShaderNodeMix'); mixc.data_type = 'RGBA'; mixc.inputs['A'].default_value = (0.02, 0.01, 0.02, 1)
-    L.new(pr.outputs['Result'], mixc.inputs['Factor']); L.new(ramp.outputs['Color'], mixc.inputs['B'])
-    L.new(mixc.outputs['Result'], bsdf.inputs['Base Color'])
-    # the iris glows a little (sea monster), the white does not
-    ir = N.new('ShaderNodeMapRange'); ir.inputs['From Min'].default_value = 1.0; ir.inputs['From Max'].default_value = 0.94
-    L.new(ln.outputs['Value'], ir.inputs['Value'])
-    em = N.new('ShaderNodeMath'); em.operation = 'MULTIPLY'; em.inputs[1].default_value = 0.35; L.new(ir.outputs['Result'], em.inputs[0])
-    L.new(mixc.outputs['Result'], bsdf.inputs['Emission Color']); L.new(em.outputs[0], bsdf.inputs['Emission Strength'])
+    tx = N.new('ShaderNodeTexImage'); tx.image = bpy.data.images.load(path); tx.extension = 'EXTEND'
+    uv = N.new('ShaderNodeUVMap'); uv.uv_map = 'teczowka'; L.new(uv.outputs[0], tx.inputs[0])
+    L.new(tx.outputs['Color'], bsdf.inputs['Base Color']); L.new(tx.outputs['Color'], bsdf.inputs['Emission Color'])
+    bsdf.inputs['Emission Strength'].default_value = 0.25
     return m
 M['eye'] = eye_material()
 eyes = []
@@ -242,7 +250,7 @@ for sx in (1, -1):
     for poly in me.polygons:
         for li in poly.loop_indices:
             v = me.vertices[me.loops[li].vertex_index].co
-            uvl.data[li].uv = ((v.x - IRIS_C[0] * sx) / IRIS_R, (v.z - IRIS_C[1]) / IRIS_R) if v.y < EYE_C[1] else (5.0, 5.0)
+            uvl.data[li].uv = (0.5 + 0.25 * (v.x - IRIS_C[0] * sx) / IRIS_R, 0.5 + 0.25 * (v.z - IRIS_C[1]) / IRIS_R) if v.y < EYE_C[1] else (0.98, 0.98)
     eb.data.materials.clear(); eb.data.materials.append(M['eye']); face.append(eb); eyes.append(eb)
     face.append(put(mlib.sphere('blysk', (0.0515 * sx, -0.0955, 1.7830), (0.0034, 0.0015, 0.0034), seg=12), 'shine'))
     face.append(put(mlib.sphere('blysk2', (0.0605 * sx, -0.0955, 1.7700), (0.0016, 0.0010, 0.0016), seg=10), 'shine'))
@@ -377,6 +385,31 @@ ro = bpy.data.objects.new('kontra', rim); sc.collection.objects.link(ro); ro.rot
 bpy.ops.mesh.primitive_circle_add(vertices=64, radius=3, fill_type='NGON'); fl = bpy.context.object; fl.name = 'podloga'
 fl.data.materials.append(toon('podloga', (0.42, 0.40, 0.50), shade=0.7, gloss=0.0))
 cd = bpy.data.cameras.new('c'); cam = bpy.data.objects.new('c', cd); sc.collection.objects.link(cam); sc.camera = cam
+# ---------------- baked detail textures (creases, folds, seams) - game ready
+if os.environ.get('BAKE', '1') == '1':
+    import bake_tex
+    TEXDIR = os.path.join(OUT, 'tekstury'); os.makedirs(TEXDIR, exist_ok=True)
+    def col_of(ob):
+        b = next(n for n in ob.data.materials[0].node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); return tuple(b.inputs['Base Color'].default_value[:3])
+    def grab(prefixes):
+        return [o for o in bpy.data.objects if o.type == 'MESH' and any(o.name.startswith(p) for p in prefixes)]
+    hair_obj = bake_tex.join(grab(['grzywka', 'wlosy_tyl', 'pasmo', 'lok', 'czapa', 'wlosy']), 'wlosy')
+    tent_obj = bake_tex.join(grab(['macka']), 'macki')
+    for ob in (hair_obj, tent_obj):
+        if ob:
+            while ob.data.uv_layers: ob.data.uv_layers.remove(ob.data.uv_layers[0])
+    jobs = [(body, dict(stitch=False, edge=0.3)), (jacket, {}), (tails, {}), (pants, {}), (boots, dict(edge=1.0)), (cuffs, {}),
+            (gloves, dict(edge=1.0)), (gcuff, {}), (belt, {}), (coll, {}), (hair_obj, dict(stitch=False, edge=1.2)), (tent_obj, dict(stitch=False, edge=0.8))]
+    import time
+    for ob, kw in jobs:
+        if ob is None: continue
+        t0 = time.time(); path = bake_tex.bake_detail(ob, col_of(ob), TEXDIR, res=int(os.environ.get('TEXRES', '1024')), samples=int(os.environ.get('BAKESAMPLES', '24')), **kw)
+        print('BAKED', ob.name, '%.0fs' % (time.time() - t0))
+    full_body.hide_render = False
+    t0 = time.time(); bake_tex.bake_detail(full_body, SKIN, TEXDIR, res=int(os.environ.get('TEXRES', '1024')), samples=int(os.environ.get('BAKESAMPLES', '24')), stitch=False, edge=0.5, color_attr='detal')
+    full_body.hide_render = True; print('BAKED cialo_pelne', '%.0fs' % (time.time() - t0))
+    sc.cycles.samples = SAMPLES
+
 def shot(path, ang, dist, h, target, lens, W, H):
     a = math.radians(ang); cam.location = (dist * math.sin(a), -dist * math.cos(a), h)
     cam.rotation_euler = (Vector(target) - cam.location).to_track_quat('-Z', 'Y').to_euler(); cd.lens = lens
@@ -402,6 +435,7 @@ if os.environ.get('GLB'):
         if o.type != 'MESH': continue
         for md in list(o.modifiers):
             if md.name == 'ink': o.modifiers.remove(md)
+        if STYLE == 'soft': continue
         mats = [m for m in o.data.materials if m and m.name != 'INK']
         o.data.materials.clear()
         for m in mats:
@@ -413,5 +447,9 @@ if os.environ.get('GLB'):
     bpy.data.objects.remove(fl, do_unlink=True)
     bpy.ops.object.select_all(action='DESELECT')
     for o in bpy.data.objects:
-        if o.type == 'MESH': o.select_set(True)
+        if o.type == 'MESH' and o.name != 'cialo_pelne': o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'kapitanka_z_glebin.glb'), use_selection=True, export_apply=True, export_format='GLB')
+    # full-skin body + head + face parts, without clothes and hair: base for other outfits
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in [full_body, head] + [o for o in face]: o.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'kapitanka_cialo_pelne.glb'), use_selection=True, export_apply=True, export_format='GLB')

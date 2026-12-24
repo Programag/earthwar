@@ -18,7 +18,7 @@ def soft(name, col, rough=0.6, spec=0.35, emit=0.0, emit_col=None, sss=0.0, coat
 
 def toon(name, col, shade=0.55, gloss=0.25, glossy_size=0.12, emit=0.0, emit_col=None):
     if STYLE == 'soft':
-        return soft(name, col, rough=float(np.clip(0.8 - gloss * 1.1, 0.18, 0.85)), spec=0.25 + 0.5 * gloss, emit=emit * 0.5, emit_col=emit_col)
+        return soft(name, col, rough=float(np.clip(0.88 - gloss * 0.7, 0.3, 0.9)), spec=0.2 + 0.35 * gloss, emit=emit * 0.5, emit_col=emit_col)
     """anime shading for Cycles: hard-edged toon diffuse + small toon specular + soft ambient so shadows are tinted, not black"""
     m = bpy.data.materials.new(name); m.use_nodes = True; N = m.node_tree.nodes; L = m.node_tree.links
     for n in list(N):

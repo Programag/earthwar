@@ -4,16 +4,39 @@ Oryginalna postać: morski potwór w stylu anime. Ma pełną, krągłą sylwetk�
 
 ## Pliki
 
-- `kapitanka_z_glebin_plansza.jpg`: plansza z widokiem 3/4, przodem, bokiem, tyłem i zbliżeniem twarzy.
-- `kapitanka_z_glebin_hero.png`, `_przod.png`, `_bok.png`, `_tyl.png`, `_twarz.png`: rendery 1000×1500 (cieniowanie w stylu anime z obrysem).
-- `kapitanka_z_glebin.glb`: model 3D do gry (Unity, Godot, Unreal, Blender). Ma zwykłe materiały PBR w kolorach postaci; obrysu w stylu anime w nim nie ma.
-- `porownanie_proporcji_T_poza.png`: sylwetka postaci w pozie T (wypełnienie) na tle obrysu referencji (czerwona linia), obie w tej samej skali.
-- `zrodla/`: skrypty Blendera, które budują postać (`monster.py`) i dopasowują proporcje (`fit_sil.py`).
+- `kapitanka_z_glebin_plansza.jpg`: plansza z widokiem 3/4, przodem, bokiem, tyłem i zbliżeniami twarzy, kurtki i kozaków.
+- `kapitanka_z_glebin_*.png`: rendery 1000×1500.
+- `kapitanka_z_glebin.glb`: model do gry (Unity, Godot, Unreal, Blender) z teksturami w środku.
+- `kapitanka_cialo_pelne.glb`: pełne ciało bez ubrań i włosów, z głową i oczami, z własną teksturą skóry. Baza pod inne stroje. Biust i krocze są gładkie, jak u lalki.
+- `tekstury/`: wszystkie tekstury PNG (2048×2048), a `atlas_tekstur.jpg` pokazuje je obok siebie.
+- `porownanie_proporcji_T_poza.png`: sylwetka w pozie T na tle obrysu referencji.
+- `zrodla/`: skrypty Blendera:
+  - `monster.py`: budowa postaci;
+  - `fit_sil.py`: dopasowanie proporcji;
+  - `face_tex.py`: makijaż;
+  - `bake_tex.py`: wypiekanie tekstur.
+
+## Tekstury
+
+- **Cięcia UV:** każda część ma własne rozłożenie UV, cięte jak w modelach do gier: tułów na przód i tył, ręce i nogi na połowy.
+- **Wypieczone detale:**
+  - przyciemnienia w zagłębieniach i fałdach (ambient occlusion);
+  - jaśniejsze wypukłe krawędzie;
+  - na ubraniach przeszycia wzdłuż obszyć i mankietów.
+- **Skóra pełnego ciała:** zaróżowione kolana, łokcie, knykcie i pięty oraz paznokcie.
+- **Twarz:** makijaż jest namalowany dokładnie na kształt głowy:
+  - cień na całej górnej powiece;
+  - gruba linia rzęs z „jaskółką”;
+  - brwi;
+  - rumieńce w kreski;
+  - piegi;
+  - usta na szczelinie ust modelu.
+- **Oczy:** okrągłe gałki w oczodołach, z tęczówką namalowaną na teksturze.
 
 ## Postać
 
 - **Potwór:**
-  - żółte oczy z pionową źrenicą;
+  - złote oczy z pionową źrenicą, osadzone w oczodołach;
   - płetwy zamiast uszu;
   - włosy w stylu anime, których tylne pasma kończą się mackami z przyssawkami;
   - cztery macki wyrastające z dołu pleców jak ogon;
