@@ -2093,28 +2093,31 @@ const CAMS=[
 // Rodzaj miejsca kolejnych kamer z CAMS, opis liter w TYPES
 const KIND="rxxxxuwksxssrprwxxrsrrrkkggskdrskkukrxdwksxsswwwuxskkkkrrkkkxrxwrgsxuxuuxxruxrxkkkxxswppppwkrxxkrddrxxsxkssxxppsrxksxxxkrxggxgssxxxxxkrrxrkkxrkkrxxxxxppxukkggggggxrrwsgpzrrwruxxxxpppuxrrwxuxwxxddxxxkdxxrwprkkkwkxxpppppppppppzpwgxxxzxxwwxxxxxdsduxxxrwkwskwrswwwwggwxxxxxruxxrxggsxssxdpuxxgkwukkxgxxrwsxdrdrpxppppddpukrrzrxxkrrdduxxdxrrxrxppwkkksskxxxxrxxxsuxxuugskxssggsgkppgggdxsxrrukzzzzsrkrrzrxggsgrzssxxkduxdxxrrugzzzzzxpppppgrxkwrruxkdxxzrdwdkxrkxdrxxxrxxrrruxuxxkdkkrruuwpwssxrkdrrxddxuzkkrrxgxksxsrkxxxkxxdkxkxrdxxxxxzgkrkkxxrxddxduudddddddduddddddddxxrrrdkdddddxddddddwwxrkukkkkkkrxkxrxgussrkruxxxwkxrrkzddxxwrpppppxkggggwwwdgggsgkxrrdrskwkrupxkxxwwrxrrxdkkkrrkkxgksgrzdxrxxxgkxrxkxxxkuxxkrxkkwzwkkkrkkxkrkrrxxdrxrxpkkxxkzrwgrsxkxrddkxxxzsxrkdwkxxxkxgxkxrurkukrxrrdrxxswwxkkzpppprpkkxkxwxgrdddkxdrxkxddxxxkkwxkukrxdrwwkdkdzzxkxdkppprkwwwxzkkxkwwrxxxwwsskkwsxxrrdkxurrswkkkkrsrxwwrkzggkgwwurprpppxxrgkgddkdkdxuuxxrrxxxkxrkrrdxrxsxxxxrkggxxxxrkkggggxrrxudgwxdgduwuwwuwwwggrxwkddxruudxwuwwxrdrwkxssrsxxxxsgggggurgxxrrrwwkkrrxrxxzruwwkzzxugwrxzrdrrdpskwxrxdrdkkurxxuppgdgsssdggrrwxxxxzrzzrxxxzzxrkrssskurwzzrrddxksskkkssswwwkxxssggrkdxrruxrkkkkskkrxkxzxxxkkkkxxkxkkdrkkxdgrxxdwwdwwxppppdpdwszkkxkrdrrxxduggksxrrwxrwxxxkswwxggxsuurkkrxkrduxkxpppxkrkudududddxxxrxddddddududdrkxxxkkxxrrkkdduuppssdkuxxz";
 // Numery kamer z listy CAMS, na których ludzie bywają , od najczęstszych: sprawdzane jako pierwsze
-const HOT=[1178,381,492,1139,1150,1270,433,547,657,1210,172,358,474,1285,473,735,1042,435,533,711,897,436,1294,144,814,192,316,1206,242,380,538,309,337,587,1213,1242,152,526,572,703,1280,284,431,699,751,272,470,720,887,95,53,211,698,998,789,104,960,1120,248,252,1158,642,752,764,807,531,718,1194,231,1049,579,715,898,1196,363,0,12,14,18,20,21,22,27,30,31,36,39,42,44,55,56,61,66,74,77,86,92,96,105,106,112,115,120,134,137,141,142,163,164,166,173,184,197,200,215,219,222,223,225,229,249,265,266,273,283,297,302,304,314,317,323,324,332,335,338,354,359,364,365,373,378,388,391,392,394,400,402,434,442,448,452,454,459,460,461,471,472,479,481,485,494,495,500,502,516,518,519,520,521,522,557,558,559,560,596,599,607,616,617,618,640,647,648,656,659,665,674,678,685,696,713,714,737,747,761,767,769,770,772,773,774,783,784,786,803,819,858,859,866,872,874,882,886,895,899,926,928,938,939,947,955,966,968,971,974,984,990,994,997,1000,1001,1002,1012,1013,1020,1021,1027,1029,1033,1034,1047,1050,1053,1057,1068,1073,1074,1075,1076,1080,1081,1098,1100,1101,1105,1110,1111,1129,1130,1131,1134,1142,1147,1169,1180,1201,1202,1205,1222,1230,1232,1235,1238,1249,1262,1268,1278,1284,1290,1295];
+const HOT=[1178,381,492,1139,1150,1270,433,547,657,172,358,474,1285,735,1042,435,533,711,897,436,1294,144,814,192,316,1206,242,380,538,309,337,587,1213,1242,152,526,572,703,1280,284,431,699,751,272,470,720,887,95,53,211,698,998,789,1210,104,960,1120,248,252,473,1158,642,752,764,807,531,718,1194,231,1049,579,715,898,1196,363,0,12,14,18,20,21,22,27,30,31,36,39,42,44,55,56,61,66,74,77,86,92,96,105,106,112,115,120,134,137,141,142,163,164,166,173,184,197,200,215,219,222,223,225,229,249,265,266,273,283,297,302,304,314,317,323,324,332,335,338,354,359,364,365,373,378,388,391,392,394,400,402,434,442,448,452,454,459,460,461,471,472,479,481,485,494,495,500,502,516,518,519,520,521,522,557,558,559,560,596,599,607,616,617,618,640,647,648,656,659,665,674,678,685,696,713,714,737,747,761,767,769,770,772,773,774,783,784,786,803,819,858,859,866,872,874,882,886,895,899,926,928,938,939,947,955,966,968,971,974,984,990,994,997,1000,1001,1002,1012,1013,1020,1021,1027,1029,1033,1034,1047,1050,1053,1057,1068,1073,1074,1075,1076,1080,1081,1098,1100,1101,1105,1110,1111,1129,1130,1131,1134,1142,1147,1169,1180,1201,1202,1205,1222,1230,1232,1235,1238,1249,1262,1268,1278,1284,1290,1295];
 // Słupki, pomniki i plakaty, które wyglądają jak ludzie: numer kamery i prostokąty w ułamkach obrazu
-const STILL={"53":[[0.3,0.221,0.348,0.464],[0.389,0.189,0.433,0.317]],"95":[[0.671,0.471,0.79,0.863]],"104":[[0.595,0.518,0.616,0.617],[0.641,0.54,0.662,0.611]],"211":[[0.849,0.607,0.861,0.654]],"231":[[0.0,0.003,0.201,0.988]],"248":[[0.745,0.72,0.768,0.836]],"252":[[0.613,0.325,0.632,0.394]],"272":[[0.27,0.944,0.285,1.0]],"284":[[0.202,0.291,0.226,0.354]],"363":[[0.366,0.374,0.398,0.477]],"431":[[0.769,0.163,0.826,0.366],[0.768,0.164,0.826,0.366],[0.406,0.064,0.579,0.425],[0.406,0.07,0.578,0.433],[0.405,0.06,0.58,0.43],[0.4,0.05,0.6,0.97]],"470":[[0.323,0.115,0.355,0.282]],"531":[[0.39,0.171,0.409,0.251]],"572":[[0.41,0.243,0.425,0.312]],"579":[[0.572,0.213,0.923,0.992]],"642":[[0.882,0.604,0.897,0.685]],"698":[[0.513,0.564,0.529,0.634]],"699":[[0.801,0.446,0.846,0.553]],"703":[[0.834,0.14,0.917,0.331]],"715":[[0.961,0.311,0.992,0.412]],"718":[[0.867,0.954,0.905,1.0]],"720":[[0.867,0.955,0.906,1.0]],"751":[[0.374,0.024,0.419,0.227]],"752":[[0.562,0.378,0.585,0.519],[0.504,0.38,0.545,0.57]],"764":[[0.23,0.327,0.283,0.569]],"789":[[0.25,0.084,0.501,0.896]],"807":[[0.693,0.43,0.704,0.482]],"846":[[0.945,0.433,1.0,0.935]],"887":[[0.491,0.81,0.549,1.0]],"896":[[0.218,0.083,0.297,0.259]],"898":[[0.216,0.086,0.299,0.267]],"960":[[0.09,0.566,0.106,0.645]],"998":[[0.039,0.632,0.171,0.996]],"1049":[[0.554,0.826,0.568,0.886]],"1120":[[0.121,0.226,0.197,0.519]],"1121":[[0.4,0.23,0.504,0.473]],"1158":[[0.487,0.123,0.51,0.172]],"1194":[[0.795,0.172,0.917,0.55]],"1196":[[0.157,0.362,0.264,0.666],[0.789,0.171,0.915,0.548]],"1280":[[0.046,0.013,0.177,0.352]]};
+const STILL={"3":[[0.635,0.808,0.727,0.999]],"11":[[0.684,0.481,0.696,0.546],[0.718,0.583,0.739,0.669],[0.698,0.528,0.716,0.585],[0.933,0.779,0.958,0.876]],"34":[[0.101,0.747,0.112,0.802]],"50":[[0.428,0.712,0.439,0.755]],"53":[[0.3,0.221,0.348,0.464],[0.389,0.189,0.433,0.317],[0.622,0.213,0.666,0.459]],"70":[[0.022,0.004,0.308,0.88]],"95":[[0.671,0.471,0.79,0.863]],"104":[[0.595,0.518,0.616,0.617],[0.641,0.54,0.662,0.611]],"143":[[0.423,0.1,0.451,0.225],[0.279,0.644,0.293,0.683]],"147":[[0.01,0.938,0.039,1.0]],"155":[[0.656,0.002,1.0,0.993]],"171":[[0.855,0.454,0.887,0.549]],"186":[[0.0,0.003,0.263,0.997]],"209":[[0.46,0.465,0.47,0.517]],"211":[[0.849,0.607,0.861,0.654]],"231":[[0.0,0.003,0.201,0.988],[0.808,0.003,1.0,0.88]],"246":[[0.422,0.138,0.437,0.178],[0.532,0.169,0.55,0.215]],"248":[[0.745,0.72,0.768,0.836]],"252":[[0.613,0.325,0.632,0.394],[0.592,0.365,0.602,0.385]],"272":[[0.27,0.944,0.285,1.0]],"284":[[0.202,0.291,0.226,0.354],[0.186,0.295,0.2,0.361]],"285":[[0.264,0.399,0.302,0.589],[0.307,0.451,0.347,0.644]],"302":[[0.452,0.838,0.464,0.871]],"363":[[0.366,0.374,0.398,0.477]],"402":[[0.88,0.638,1.0,0.999]],"431":[[0.769,0.163,0.826,0.366],[0.768,0.164,0.826,0.366],[0.406,0.064,0.579,0.425],[0.406,0.07,0.578,0.433],[0.405,0.06,0.58,0.43],[0.4,0.05,0.6,0.97]],"451":[[-0.0,0.75,0.018,0.901]],"470":[[0.323,0.115,0.355,0.282]],"473":[[0.598,0.71,0.61,0.785]],"482":[[0.344,0.545,0.38,0.755],[0.291,0.641,0.337,0.81],[0.177,0.594,0.24,0.825],[0.304,0.698,0.347,0.877]],"488":[[0.237,0.877,0.265,0.989],[0.259,0.863,0.312,0.999]],"531":[[0.39,0.171,0.409,0.251]],"560":[[0.435,0.073,0.445,0.111]],"572":[[0.41,0.243,0.425,0.312]],"579":[[0.572,0.213,0.923,0.992]],"642":[[0.882,0.604,0.897,0.685],[0.885,0.606,0.897,0.661]],"647":[[0.382,0.476,0.388,0.503]],"665":[[0.536,0.74,0.543,0.774],[0.84,0.623,0.852,0.668]],"698":[[0.513,0.564,0.529,0.634]],"699":[[0.801,0.446,0.846,0.553],[0.824,0.48,0.845,0.551]],"703":[[0.834,0.14,0.917,0.331],[0.643,0.446,0.671,0.521]],"704":[[0.914,0.582,0.945,0.621],[0.438,0.65,0.446,0.68]],"714":[[0.236,0.66,0.243,0.689]],"715":[[0.961,0.311,0.992,0.412]],"718":[[0.867,0.954,0.905,1.0]],"720":[[0.867,0.955,0.906,1.0]],"751":[[0.374,0.024,0.419,0.227]],"752":[[0.562,0.378,0.585,0.519],[0.504,0.38,0.545,0.57]],"759":[[0.589,0.326,0.703,0.534]],"764":[[0.23,0.327,0.283,0.569]],"786":[[0.445,0.302,0.454,0.343]],"789":[[0.25,0.084,0.501,0.896]],"799":[[0.513,0.568,0.692,0.997]],"807":[[0.693,0.43,0.704,0.482]],"821":[[0.931,0.862,0.958,0.952]],"839":[[0.707,0.179,0.715,0.193],[0.95,0.57,0.96,0.597],[0.715,0.183,0.724,0.198],[0.956,0.347,0.962,0.372]],"846":[[0.945,0.433,1.0,0.935],[0.827,0.179,0.929,0.698]],"868":[[0.741,0.434,0.748,0.46]],"880":[[0.841,0.65,0.851,0.696],[0.787,0.652,0.8,0.703]],"882":[[0.302,0.318,0.315,0.389]],"887":[[0.491,0.81,0.549,1.0]],"896":[[0.218,0.083,0.297,0.259]],"898":[[0.216,0.086,0.299,0.267]],"931":[[0.232,0.948,0.257,1.0]],"960":[[0.09,0.566,0.106,0.645]],"964":[[0.214,0.628,0.225,0.685],[0.227,0.648,0.24,0.716]],"998":[[0.039,0.632,0.171,0.996]],"1049":[[0.554,0.826,0.568,0.886],[0.692,0.638,0.705,0.69],[0.677,0.638,0.689,0.691]],"1051":[[0.372,0.685,0.388,0.71]],"1075":[[0.608,0.905,0.654,1.0]],"1111":[[0.648,0.53,0.672,0.619],[0.865,0.2,0.876,0.241]],"1120":[[0.121,0.226,0.197,0.519]],"1121":[[0.4,0.23,0.504,0.473]],"1135":[[0.394,0.567,0.416,0.682],[0.341,0.62,0.35,0.657]],"1142":[[0.706,0.687,0.725,0.77]],"1158":[[0.487,0.123,0.51,0.172]],"1166":[[0.029,0.742,0.053,0.84]],"1194":[[0.795,0.172,0.917,0.55]],"1196":[[0.157,0.362,0.264,0.666],[0.789,0.171,0.915,0.548],[0.157,0.375,0.241,0.584]],"1199":[[0.517,0.256,0.52,0.277]],"1210":[[0.106,0.476,0.122,0.51]],"1212":[[0.865,0.551,0.876,0.591]],"1280":[[0.046,0.013,0.177,0.352]],"1290":[[0.766,0.371,0.796,0.433]],"1295":[[0.607,0.515,0.612,0.541]]};
 </script>
 <script id="wk" type="text/plain">
-// Modele people.onnx (YOLOX-s) i people-nano.onnx (YOLOX-nano): Megvii, Apache-2.0, wagi zapisane w połowie dokładności. ONNX Runtime Web: MIT.
+// Modele: people-nano.onnx (YOLOX-nano, Megvii) wskazuje podejrzane miejsca, people-find.onnx (D-FINE-S) szuka tam ludzi,
+// a people-real.onnx (MobileNetV4, douczony na kadrach z tych kamer i Open Images) odróżnia człowieka od posągu, obrazu czy słupka.
+// Wszystkie na licencji Apache-2.0. ONNX Runtime Web: MIT.
 // Wątek w tle: bierze jedną klatkę z kamery i szuka na niej sylwetek ludzi.
 // Obraz nie jest zapisywany ani nigdzie wysyłany; nie ma rozpoznawania twarzy ani tożsamości.
-const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/',W=832,H=480,MIN=.5;
-let net=null,fast=null,busy=false;const wait=[];
+const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/',W=832,H=480,FIND=.3,REAL=.5,Z=160;
+let net=null,fast=null,real=null,slow=0,looks=4,busy=false;const wait=[];
 async function start(model,gpu){
   importScripts(ORT+(gpu?'ort.webgpu.min.js':'ort.wasm.min.js'));
   ort.env.wasm.wasmPaths=ORT;ort.env.wasm.numThreads=1;ort.env.logLevel='error';
   const o={executionProviders:[gpu?'webgpu':'wasm']},load=async f=>{const r=await fetch(f);if(!r.ok)throw Error('model '+r.status);return ort.InferenceSession.create(await r.arrayBuffer(),o)};
-  fast=await load(model.replace('.onnx','-nano.onnx'));net=await load(model);
-  const d=new Uint8ClampedArray(4*W*H);await run(fast,d,0,0,W,H,.9);await run(net,d,0,0,320,320,.9);
+  const f=n=>load(model.replace('.onnx',`-${n}.onnx`));fast=await f('nano');net=await f('find');real=await f('real');
+  const d={d:new Uint8ClampedArray(4*384*384),w:384,h:384,k:1};await rough(d,.9);await people(d,[0,0,384,384],384);await alive(d,[[90,90,200,300,.5]]);
+  const t=performance.now();await people(d,[0,0,384,384],384);slow=performance.now()-t; // czas jednego okna: od niego zależy, ile ich obejrzeć na podglądzie
 }
 // Wykrywanie idzie po kolei; otwarty podgląd ma pierwszeństwo.
-function find(img,first,skip=[]){return new Promise((ok,no)=>{wait[first?'unshift':'push']({img,first,skip,ok,no});pump()})}
+function find(img,m){return new Promise((ok,no)=>{wait[m.first?'unshift':'push']({img,m,ok,no});pump()})}
 async function pump(){
   if(busy)return;busy=true;
-  while(wait.length){const j=wait.shift();try{j.ok(await infer(j.img,j.first,j.skip))}catch(e){j.no(e)}}
+  while(wait.length){const j=wait.shift();try{j.ok(await(j.m.first?every(j.img,j.m.skip||[],j.m.key):some(j.img,j.m.skip||[],j.m.dull||[])))}catch(e){j.no(e)}}
   busy=false;
 }
 // Klatka wideo prosto z dekodera, zmniejszana przez uśrednianie. Bez płótna, bo ono nie zwalnia pamięci po klatkach wideo.
@@ -2122,51 +2125,124 @@ let raw=new Uint8Array(0);
 async function yuv(f,w,h,k){
   const n=f.allocationSize();if(raw.length<n)raw=new Uint8Array(n);
   const L=await f.copyTo(raw),nv=f.format==='NV12',R=f.visibleRect,cw=R.width,ch=R.height,full=f.colorSpace?.fullRange,hd=f.colorSpace?.matrix==='bt709'||!f.colorSpace?.matrix&&ch>=720;f.close();
-  const tw=Math.round(w*k),th=Math.round(h*k),d=new Uint8ClampedArray(4*W*H).fill(114),b=raw,Y=L[0],U=L[1],V=nv?U:L[2],fx=cw/tw,fy=ch/th,m=Math.max(1,Math.round(fx)),g=Math.max(1,Math.round(fy)),st=nv?2:1,vo=nv?1:0;
+  const tw=Math.round(w*k),th=Math.round(h*k),d=new Uint8ClampedArray(4*tw*th).fill(255),b=raw,Y=L[0],U=L[1],V=nv?U:L[2],fx=cw/tw,fy=ch/th,m=Math.max(1,Math.round(fx)),g=Math.max(1,Math.round(fy)),st=nv?2:1,vo=nv?1:0;
   const [rv,gu,gv,bu]=hd?[1.5748,.1873,.4681,1.8556]:[1.402,.3441,.7141,1.772],ys=full?1:255/219,yo=full?0:16,cs=full?1:255/224;
   for(let y=0;y<th;y++){const sy=Math.min(ch-g,y*fy|0),cy=sy+(g>>1)>>1;
     for(let x=0;x<tw;x++){const sx=Math.min(cw-m,x*fx|0);let q=0;
       for(let j=0;j<g;j++){let o=Y.offset+(sy+j)*Y.stride+sx;for(let i=0;i<m;i++)q+=b[o++]}
-      q=(q/(m*g)-yo)*ys;const c=(sx+(m>>1)>>1)*st,u=(b[U.offset+cy*U.stride+c]-128)*cs,v=(b[V.offset+cy*V.stride+c+vo]-128)*cs,p=(y*W+x)*4;
+      q=(q/(m*g)-yo)*ys;const c=(sx+(m>>1)>>1)*st,u=(b[U.offset+cy*U.stride+c]-128)*cs,v=(b[V.offset+cy*V.stride+c+vo]-128)*cs,p=(y*tw+x)*4;
       d[p]=q+rv*v;d[p+1]=q-gu*u-gv*v;d[p+2]=q+bu*u}}
-  return {d,w,h,k};
+  return {d,w:tw,h:th};
 }
-// Od razu zmniejsza klatkę do kadru modelu i zwalnia oryginał: pełne klatki szybko zapychałyby pamięć telefonu.
-async function small(img){
-  const w=img.displayWidth||img.width,h=img.displayHeight||img.height,k=Math.min(W/w,H/h);
+// Od razu zmniejsza klatkę i zwalnia oryginał: pełne klatki szybko zapychałyby pamięć telefonu.
+async function small(img,side){
+  const w=img.displayWidth||img.width,h=img.displayHeight||img.height,k=Math.min(1,side/Math.max(w,h));
   if(img.format==='I420'||img.format==='NV12')return yuv(img,w,h,k);
-  const c=new OffscreenCanvas(W,H),x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#727272';x.fillRect(0,0,W,H);x.drawImage(img,0,0,w*k,h*k);img.close();
-  const d=x.getImageData(0,0,W,H).data;c.width=c.height=1;return {d,w,h,k};
+  const a=Math.round(w*k),b=Math.round(h*k),c=new OffscreenCanvas(a,b),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,a,b);img.close();
+  const d=x.getImageData(0,0,a,b).data;c.width=c.height=1;return {d,w:a,h:b};
 }
-// Wycinek klatki przez model -> prostokąty w pikselach kadru, od najpewniejszych
+// Wycinek klatki [x,y,szer,wys] w rozmiarze modelu, trzy kolory osobno; poza kadrem zostaje `pad`
 const mem={};
-async function run(net,d,l,t,w,h,min){
-  const n=w*h,inp=mem[n]??=new Float32Array(3*n);
-  for(let r=0,i=0;r<h;r++)for(let p=((t+r)*W+l)*4,q=0;q<w;q++,i++,p+=4){inp[i]=d[p+2];inp[n+i]=d[p+1];inp[2*n+i]=d[p]}
-  const x=new ort.Tensor('float32',inp,[1,3,h,w]),out=await net.run({[net.inputNames[0]]:x}),v=out[net.outputNames[0]],y=v.data,c=[];let a=0;
-  for(const s of[8,16,32])for(let r=0;r<h/s;r++)for(let q=0;q<w/s;q++,a+=85){
-    const p=y[a+4]*y[a+5];if(p<min)continue;
-    const X=(y[a]+q)*s+l,Y=(y[a+1]+r)*s+t,B=Math.exp(y[a+2])*s/2,C=Math.exp(y[a+3])*s/2;c.push([X-B,Y-C,X+B,Y+C,p]);
+function cutout(f,[l,t,cw,ch],w,h,scale,bgr,inp,at=0,pad=0){
+  const n=w*h,D=f.d,F=f.w,G=f.h,sx=cw/w,sy=ch/h,m=Math.max(1,Math.round(sx)),g=Math.max(1,Math.round(sy)),R=at+(bgr?2*n:0),B=at+(bgr?0:2*n);
+  for(let y=0,i=0;y<h;y++){
+    const v=t+(y+.5)*sy;
+    for(let x=0;x<w;x++,i++){
+      const u=l+(x+.5)*sx;let a=0,b=0,c=0;
+      if(u<0||v<0||u>=F||v>=G)a=b=c=pad;
+      else if(m>1||g>1){
+        const X=Math.max(0,Math.min(F-m,Math.round(u-m/2))),Y=Math.max(0,Math.min(G-g,Math.round(v-g/2)));
+        for(let j=0;j<g;j++)for(let q=0,p=((Y+j)*F+X)*4;q<m;q++,p+=4){a+=D[p];b+=D[p+1];c+=D[p+2]}
+        a/=m*g;b/=m*g;c/=m*g;
+      }else{
+        const X=Math.max(0,Math.min(F-2,Math.floor(u-.5))),Y=Math.max(0,Math.min(G-2,Math.floor(v-.5))),q=Math.max(0,Math.min(1,u-.5-X)),j=Math.max(0,Math.min(1,v-.5-Y)),p=(Y*F+X)*4,o=p+F*4,A=(1-q)*(1-j),K=q*(1-j),L=(1-q)*j,M=q*j;
+        a=D[p]*A+D[p+4]*K+D[o]*L+D[o+4]*M;b=D[p+1]*A+D[p+5]*K+D[o+1]*L+D[o+5]*M;c=D[p+2]*A+D[p+6]*K+D[o+2]*L+D[o+6]*M;
+      }
+      inp[R+i]=a*scale;inp[at+n+i]=b*scale;inp[B+i]=c*scale;
+    }
   }
-  v.dispose?.();x.dispose?.();
+}
+async function ask(net,name,inp,dims){
+  const x=new ort.Tensor('float32',inp,dims),o=await net.run({[name]:x}),r=net.outputNames.map(n=>o[n].data);x.dispose?.();for(const n of net.outputNames)o[n].dispose?.();return r;
+}
+// Zgrubne spojrzenie na cały kadr
+async function rough(f,min){
+  const k=Math.min(W/f.w,H/f.h),n=W*H,inp=mem.n??=new Float32Array(3*n),c=[];cutout(f,[0,0,W/k,H/k],W,H,1,true,inp,0,114);
+  const [y]=await ask(fast,'images',inp,[1,3,H,W]);let a=0;
+  for(const s of[8,16,32])for(let r=0;r<H/s;r++)for(let q=0;q<W/s;q++,a+=85){
+    const p=y[a+4]*y[a+5];if(p<min)continue;
+    const X=(y[a]+q)*s/k,Y=(y[a+1]+r)*s/k,B=Math.exp(y[a+2])*s/2/k,C=Math.exp(y[a+3])*s/2/k;c.push([X-B,Y-C,X+B,Y+C,p]);
+  }
   return best(c);
 }
-const best=c=>{const k=[];for(const b of c.sort((a,b)=>b[4]-a[4]))if(k.every(q=>iou(b,q)<.5))k.push(b);return k};
-// Mały model wskazuje podejrzane miejsca, a dokładny ogląda tylko ich okolice. W tle wystarczy pierwsza potwierdzona osoba,
-// na podglądzie (`all`) potrzebne są wszystkie. `skip` to znane pomniki i słupki.
-async function infer({d,w,h,k},all,skip){
-  const px=skip.map(b=>[b[0]*w*k,b[1]*h*k,b[2]*w*k,b[3]*h*k]),real=b=>px.every(q=>iou(b,q)<.6);
-  let left=(await run(fast,d,0,0,W,H,.08)).filter(real),hit=[];
-  for(let n=0;left.length&&(all||!hit.length);n++){
-    if(n===3){hit.push(...(await run(net,d,0,0,W,H,MIN)).filter(real));break}
-    const b=left[0],q=Math.max(b[2]-b[0],b[3]-b[1])<224?320:480,at=(c,m)=>Math.max(0,Math.min(m-q,c-q/2))&~7,l=at((b[0]+b[2])/2,W),t=at((b[1]+b[3])/2,H);
-    hit.push(...(await run(net,d,l,t,q,q,MIN)).filter(real));
-    left=left.slice(1).filter(b=>b[0]<l-4||b[1]<t-4||b[2]>l+q+4||b[3]>t+q+4);
+// Dokładne szukanie ludzi w wycinku
+async function people(f,[l,t,w,h],q,min=FIND){
+  const inp=mem[q]??=new Float32Array(3*q*q),c=[];cutout(f,[l,t,w,h],q,q,1/255,false,inp);
+  const [p,b]=await ask(net,'pixel_values',inp,[1,3,q,q]),n=p.length/300;
+  for(let i=0;i<300;i++){
+    let s=1/(1+Math.exp(-p[i*n]));if(s<min)continue;
+    const X=l+b[i*4]*w,Y=t+b[i*4+1]*h,B=b[i*4+2]*w/2,C=b[i*4+3]*h/2;
+    // postać ucięta brzegiem wycinka: lepiej widać ją w sąsiednim
+    if(X-B<l+3&&l>0||Y-C<t+3&&t>0||X+B>l+w-3&&l+w<f.w||Y+C>t+h-3&&t+h<f.h)s*=.6;
+    c.push([X-B,Y-C,X+B,Y+C,s]);
   }
-  return best(hit).map(b=>[Math.max(0,b[0]/k/w),Math.max(0,b[1]/k/h),Math.min(1,b[2]/k/w),Math.min(1,b[3]/k/h),b[4]]);
+  return best(c);
+}
+// Żywy człowiek czy posąg, obraz, manekin, słupek? Zostawia tylko ludzi, z łączną oceną obu modeli.
+async function alive(f,c){
+  c=c.filter(b=>b[2]-b[0]<f.w*.85||b[3]-b[1]<f.h*.85); // cały kadr jako „człowiek” to mgła albo ciemność
+  const out=[],n=3*Z*Z;
+  for(let i=0;i<c.length;i+=8){
+    const g=c.slice(i,i+8),inp=new Float32Array(g.length*n);
+    g.forEach((b,j)=>{const s=Math.max(b[2]-b[0],b[3]-b[1])*1.5;cutout(f,[(b[0]+b[2]-s)/2,(b[1]+b[3]-s)/2,s,s],Z,Z,1/255,false,inp,j*n)});
+    const [v]=await ask(real,'x',inp,[g.length,3,Z,Z]);
+    g.forEach((b,j)=>{const p=1/(1+Math.exp(-(MIX[0]*Math.log(b[4]/(1-b[4]))+MIX[1]*v[j]+MIX[2])));if(p>=REAL)out.push([b[0],b[1],b[2],b[3],p])});
+  }
+  return out;
+}
+const best=c=>{const k=[];for(const b of c.sort((a,b)=>b[4]-a[4]))if(k.every(q=>iou(b,q)<.6&&part(b,q)<.85))k.push(b);return k};
+const part=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]))/Math.min((a[2]-a[0])*(a[3]-a[1]),(b[2]-b[0])*(b[3]-b[1]));
+const scale=(f,l,s=1)=>l.map(b=>s>0?[b[0]*f.w,b[1]*f.h,b[2]*f.w,b[3]*f.h,b[4]]:[Math.max(0,b[0]/f.w),Math.max(0,b[1]/f.h),Math.min(1,b[2]/f.w),Math.min(1,b[3]/f.h),b[4]]);
+const other=(f,skip)=>{const px=scale(f,skip);return b=>px.every(q=>iou(b,q)<.6)}; // `skip` to znane pomniki i słupki
+// Okno wielkości `z` wokół miejsca `b`, w całości w kadrze
+const around=(f,b,z)=>{z=Math.max(z,Math.max(b[2]-b[0],b[3]-b[1])*1.4);const at=(c,m)=>Math.round(Math.max(0,Math.min(m-z,c-z/2))),l=at((b[0]+b[2])/2,f.w),t=at((b[1]+b[3])/2,f.h);return [l,t,Math.min(z,f.w-l),Math.min(z,f.h-t)]};
+const outside=([l,t,w,h])=>b=>b[0]<l||b[1]<t||b[2]>l+w||b[3]>t+h;
+// W tle: czy jest tu ktokolwiek? Ogląda najbardziej podejrzane miejsca i kończy na pierwszym potwierdzonym człowieku.
+// `dull` to miejsca, które już wcześniej okazały się czymś innym: nie warto ich oglądać za każdym razem.
+async function some(f,skip,dull){
+  const ok=other(f,skip),old=scale(f,dull);let left=(await rough(f,.05)).filter(ok),hit=[];const seen=[];left=left.filter(b=>{if(old.every(q=>iou(b,q)<.7))return true;seen.push(b)});
+  for(let n=0;left.length&&!hit.length&&n<looks;n++){
+    const o=around(f,left[0],384);hit=await alive(f,(await people(f,o,384)).filter(ok).slice(0,8));const far=outside(o);seen.push(left[0],...left.slice(1).filter(b=>!far(b)));left=left.slice(1).filter(far);
+  }
+  return {boxes:scale(f,hit,-1),dull:hit.length?null:scale(f,seen,-1).slice(0,40)};
+}
+// Na podglądzie: wszyscy. Cały kadr, potem okna w pełnej ostrości: tam, gdzie kogoś podejrzewa, i po kolei reszta obrazu.
+let view={};
+async function every(f,skip,key){
+  if(view.key!==key)view={key,seen:[],turn:0};
+  const q=640,ok=other(f,skip),big=Math.max(f.w,f.h)>q*1.2,room=big?Math.max(2,Math.min(12,Math.round(2500/(slow*2.8)))):0;
+  const whole=await people(f,[0,0,f.w,f.h],q,big?.12:FIND);let all=whole.filter(b=>b[4]>=FIND),done=[];
+  if(big){
+    const cells=[],nx=Math.ceil((f.w-q*.15)/(q*.85)),ny=Math.ceil((f.h-q*.15)/(q*.85));
+    for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){const l=nx>1?Math.round(x*(f.w-q)/(nx-1)):0,t=ny>1?Math.round(y*(f.h-q)/(ny-1)):0;cells.push([l,t,Math.min(q,f.w-l),Math.min(q,f.h-t)])}
+    if(cells.length<=room)done=cells;
+    else{
+      let left=[...whole,...scale(f,view.seen),...await rough(f,.05)].filter(ok).sort((a,b)=>b[4]-a[4]);
+      while(left.length&&done.length<room-1){const o=around(f,left[0],q);done.push(o);left=left.slice(1).filter(outside(o))}
+      while(done.length<room)done.push(cells[view.turn++%cells.length]);
+    }
+    for(const o of done)all.push(...await people(f,o,q));
+  }
+  const hit=await alive(f,best(all).filter(ok).slice(0,80));
+  // miejsca nieobejrzane tym razem z bliska: zostają poprzednie wyniki, najwyżej przez trzy przebiegi
+  const old=big?view.seen.filter(b=>b[5]<3&&done.every(o=>outside(o)(scale(f,[b])[0]))).map(b=>[...b.slice(0,5),b[5]+1]):[];
+  const now=scale(f,hit,-1).map(b=>[...b,0]);view.seen=[...now,...old.filter(b=>now.every(q=>iou(b,q)<.3))];
+  return view.seen.map(b=>b.slice(0,5));
 }
 const iou=(a,b)=>{const i=Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));return i/((a[2]-a[0])*(a[3]-a[1])+(b[2]-b[0])*(b[3]-b[1])-i)};
 
+// łączna ocena: wykrycie, prawdziwość, przesunięcie
+const MIX=[2.105,.884,-.5];
 let used=0;
 const get=async(u,sig)=>{const r=await fetch(u,{signal:sig});if(!r.ok)throw Error('http '+r.status);return r};
 const last=new Map();
@@ -2249,11 +2325,11 @@ function decode(codec,data,description){
 }
 // Pobieranie i model działają w osobnych wątkach: liczący model blokowałby zwalnianie pamięci po wideo.
 onmessage=async({data:m})=>{
-  if(m.model){try{await start(m.model,m.gpu);postMessage({up:true})}catch(e){postMessage({up:false,err:String(e)})}return}
+  if(m.model){try{looks=m.looks||4;await start(m.model,m.gpu);postMessage({up:true})}catch(e){postMessage({up:false,err:String(e)})}return}
   if(m.clock){setInterval(()=>postMessage({tick:1}),1000);return}
-  if(m.frame){try{postMessage({id:m.id,boxes:await find(m.frame,m.first,m.skip)})}catch(e){postMessage({id:m.id,err:String(e)})}return}
+  if(m.frame){try{const r=await find(m.frame,m);postMessage({id:m.id,...(r.boxes?r:{boxes:r})})}catch(e){postMessage({id:m.id,err:String(e)})}return}
   const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
-  try{const frame=await small(m.img||await(m.kind==='v'?stream(m.url,c.signal):photo(m.url,c.signal)));postMessage({id:m.id,frame,used},[frame.d.buffer])}
+  try{const frame=await small(m.img||await(m.kind==='v'?stream(m.url,c.signal):photo(m.url,c.signal)),m.img?1920:1280);postMessage({id:m.id,frame,used},[frame.d.buffer])}
   catch(e){c.abort();postMessage(e==='same'?{id:m.id,same:true,used}:{id:m.id,err:String(e),used})}
   clearTimeout(t);used=0;
 };
@@ -2416,6 +2492,7 @@ function result(m,r){
   if(r.same);
   else if(r.err){m.boxes=[];m.gap=6e5*slowly}
   else{
+    if(r.dull){if(!(Date.now()-m.dullAt<36e5))m.dullAt=Date.now();m.dull=r.dull}
     for(const s of m.still){const b=r.boxes.find(b=>over(s.b,b)>.8);if(b){s.n++;s.b=b}else if(!fixed(s))s.n--}
     m.still=m.still.filter(s=>s.n>0);
     for(const b of r.boxes)if(!m.still.some(s=>over(s.b,b)>.8))m.still.push({b,n:1,t:Date.now()});
@@ -2441,7 +2518,7 @@ function next(){
   while(busy<most){
     let m=null,best=1;for(const c of watch){if(c.busy||!chosen(c))continue;const s=c.last?(now-c.last)/c.gap:3;if(s>=best&&(!m||s>best)){best=s;m=c}}
     if(!m)return;
-    m.busy=true;busy++;look({kind:m.cam[3],url:m.cam[4],skip:m.still.filter(fixed).map(s=>s.b)},r=>{m.busy=false;busy--;result(m,r);next()});
+    m.busy=true;busy++;look({kind:m.cam[3],url:m.cam[4],skip:m.still.filter(fixed).map(s=>s.b),dull:Date.now()-m.dullAt<36e5?m.dull:[]},r=>{m.busy=false;busy--;result(m,r);next()});
   }
 }
 // Klatka z kamery albo z otwartego podglądu -> prostokąty
@@ -2450,7 +2527,7 @@ function look(job,done,img){
   jobs.set(id,r=>{
     if(!r.frame)return done(r);
     const w=team.filter(w=>w.up).sort((a,b)=>a.n-b.n)[0];if(!w)return done({err:'brak modelu',used:r.used});
-    w.n++;jobs.set(id,q=>{w.n--;done({...q,used:r.used})});w.postMessage({id,frame:r.frame,first:!!img,skip:job?.skip},[r.frame.d.buffer]);
+    w.n++;jobs.set(id,q=>{w.n--;done({...q,used:r.used})});w.postMessage({id,frame:r.frame,first:!!img,skip:job.skip,dull:job.dull,key:job.key},[r.frame.d.buffer]);
   });
   eyes.postMessage(img?{id,img}:{id,...job},img?[img]:[]);
 }
@@ -2469,12 +2546,12 @@ function hire(gpu){
     else if(!team.length){why=/model|fetch/.test(r.err)?'Nie udało się pobrać modelu do szukania ludzi. Odśwież stronę.':'Ta przeglądarka nie potrafi szukać ludzi na kamerach.';fresh()}
   };
   w.onerror=()=>{if(!w.up)w.born({up:false,err:'wątek'})};
-  w.postMessage({model:new URL('people.onnx',location.href).href,gpu});
+  w.postMessage({model:new URL('people.onnx',location.href).href,gpu,looks:phone&&!gpu?2:4});
 }
-// Karta graficzna: jeden szybki model. Bez niej kilka na procesorze, a na telefonie jeden albo dwa, bo każdy zajmuje ok. 200 MB.
+// Karta graficzna: jeden szybki model. Bez niej kilka na procesorze, a na telefonie jeden, bo każdy zajmuje ok. 300 MB.
 function crew(gpu){
   if(!eyes){eyes=worker();eyes.postMessage({clock:1})}
-  const n=gpu?1:phone?(!crashes&&navigator.deviceMemory>=6?2:1):Math.max(1,Math.min(3,(navigator.hardwareConcurrency||2)>>1));
+  const n=gpu||phone?1:Math.max(1,Math.min(3,(navigator.hardwareConcurrency||2)>>1));
   most=crashes?2:phone?n*5:gpu?12:n*4;for(let i=n;i--;)hire(gpu);
 }
 // Jeśli strona zniknęła w trakcie szukania (zabrakło pamięci), następnym razem szuka oszczędniej, a po drugim razie czeka na „Wznów”.
@@ -2517,7 +2594,7 @@ function frames(m,el){
     if(srv&&$('ppl').checked)staff();
     if(!$('ppl').checked||!w||!run||document.hidden){c.width=c.width;return setTimeout(loop,500)}
     let img;try{img=el.videoWidth?new VideoFrame(el):await createImageBitmap(el)}catch{return again()}
-    look(null,r=>{
+    look({skip:m.still.filter(fixed).map(s=>s.b),key:m.cam[4]},r=>{
       if(cur!==m)return;c.width=c.clientWidth*devicePixelRatio;c.height=c.clientHeight*devicePixelRatio;
       const g=c.getContext('2d'),d=devicePixelRatio;
       for(const b of(r.boxes||[]).filter(b=>moving(m,b))){const q=[b[0]*c.width,b[1]*c.height,(b[2]-b[0])*c.width,(b[3]-b[1])*c.height];
