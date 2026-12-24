@@ -2598,7 +2598,7 @@ function frames(m,el){
       if(cur!==m)return;c.width=c.clientWidth*devicePixelRatio;c.height=c.clientHeight*devicePixelRatio;
       const g=c.getContext('2d'),d=devicePixelRatio;
       for(const b of(r.boxes||[]).filter(b=>moving(m,b))){const q=[b[0]*c.width,b[1]*c.height,(b[2]-b[0])*c.width,(b[3]-b[1])*c.height];
-        g.strokeStyle='#000';g.lineWidth=4*d;g.strokeRect(...q);g.strokeStyle='#fff';g.lineWidth=2*d;g.strokeRect(...q)}
+        g.strokeStyle='#00e000';g.lineWidth=1.5*d;g.strokeRect(...q)}
       again()},img);
   };loop();
 }
