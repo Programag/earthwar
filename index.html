@@ -2117,7 +2117,7 @@ async function start(model,gpu){
 function find(img,m){return new Promise((ok,no)=>{wait[m.first?'unshift':'push']({img,m,ok,no});pump()})}
 async function pump(){
   if(busy)return;busy=true;
-  while(wait.length){const j=wait.shift();try{j.ok(await(j.m.first?every(j.img,j.m.skip||[],j.m.key):some(j.img,j.m.skip||[],j.m.dull||[])))}catch(e){j.no(e)}}
+  while(wait.length){const j=wait.shift();try{j.ok(await(j.m.first?every(j.img,j.m.skip||[],j.m.key,j.m.live&&(b=>postMessage({id:j.m.id,part:true,boxes:b})),j.m.near):some(j.img,j.m.skip||[],j.m.dull||[])))}catch(e){j.no(e)}}
   busy=false;
 }
 // Klatka wideo prosto z dekodera, zmniejszana przez uśrednianie. Bez płótna, bo ono nie zwalnia pamięci po klatkach wideo.
@@ -2223,21 +2223,31 @@ async function some(f,skip,dull){
 }
 // Na podglądzie: wszyscy. Cały kadr, potem okna w pełnej ostrości: tam, gdzie kogoś podejrzewa, i po kolei reszta obrazu.
 let view={};
-async function every(f,skip,key){
-  if(view.key!==key)view={key,seen:[],turn:0};
-  const q=640,ok=other(f,skip),big=Math.max(f.w,f.h)>q*1.2,room=big?Math.max(2,Math.min(12,Math.round(2500/(slow*2.8)))):0;
-  const whole=await people(f,[0,0,f.w,f.h],q,big?.12:FIND);let all=whole.filter(b=>b[4]>=FIND),done=[];
-  if(big){
+// `tell`: na wideo oddaje ludzi od razu po każdym wycinku, a kwadraty prowadzi dalej śledzenie; `near` to ich obecne miejsca.
+async function every(f,skip,key,tell,near){
+  if(view.key!==key)view={key,seen:[],turn:0,pass:0};
+  const ok=other(f,skip),big=Math.max(f.w,f.h)>770,quick=slow<150,q=tell&&!quick?448:640; // jeden wycinek 640 trwa ok. 2,8 raza dłużej niż próbny 384
+  // Na wideo krótkie przebiegi: raz cały kadr, dwa razy same wycinki, żeby nowi ludzie nie czekali na kwadrat.
+  const rest=tell&&big&&!quick&&view.pass++%3!==0,room=!big?0:!tell?Math.max(2,Math.min(12,Math.round(2500/(slow*2.8)))):quick?6:rest?Math.max(2,Math.min(8,Math.round(1500/(slow*1.36)))):0;
+  const whole=rest?[]:await people(f,[0,0,f.w,f.h],640,big?.12:FIND);let all=whole.filter(b=>b[4]>=FIND),done=[];
+  const sent=[],give=async l=>{const c=l.filter(b=>ok(b)&&sent.every(q=>iou(b,q)<.5&&part(b,q)<.85)).slice(0,60);if(!c.length)return;const h=await alive(f,c);sent.push(...h);if(h.length)tell(scale(f,h,-1))};
+  if(tell&&!rest)await give(all);
+  if(big&&room){
     const cells=[],nx=Math.ceil((f.w-q*.15)/(q*.85)),ny=Math.ceil((f.h-q*.15)/(q*.85));
     for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){const l=nx>1?Math.round(x*(f.w-q)/(nx-1)):0,t=ny>1?Math.round(y*(f.h-q)/(ny-1)):0;cells.push([l,t,Math.min(q,f.w-l),Math.min(q,f.h-t)])}
     if(cells.length<=room)done=cells;
     else{
-      let left=[...whole,...scale(f,view.seen),...await rough(f,.05)].filter(ok).sort((a,b)=>b[4]-a[4]);
-      while(left.length&&done.length<room-1){const o=around(f,left[0],q);done.push(o);left=left.slice(1).filter(outside(o))}
+      const pick=(left,n)=>{left=left.filter(ok);for(const o of done)left=left.filter(outside(o));while(left.length&&n-->0&&done.length<room){const o=around(f,left[0],q);done.push(o);left=left.slice(1).filter(outside(o))}};
+      if(tell){ // najpierw nowy ruch, potem na zmianę: ktoś już prowadzony albo kolejny kawałek kadru
+        const l=scale(f,near.on),i=l.length?view.turn%l.length:0;pick(scale(f,near.moves),Math.max(1,room-1));
+        if(view.pass&1)pick([...l.slice(i),...l.slice(0,i)],1);view.turn++;
+        if(done.length<room&&room>2)pick(await rough(f,.05),room-done.length-1);
+      }else pick([...whole,...scale(f,view.seen),...await rough(f,.05)].sort((a,b)=>b[4]-a[4]),room-1);
       while(done.length<room)done.push(cells[view.turn++%cells.length]);
     }
-    for(const o of done)all.push(...await people(f,o,q));
+    for(const o of done){const p=await people(f,o,q);if(tell)await give(p);else all.push(...p)}
   }
+  if(tell)return {boxes:[],looked:[...rest?[]:[[0,0,1,1,.09]],...done.map(([l,t,w,h])=>[l/f.w,t/f.h,(l+w)/f.w,(t+h)/f.h,0])]};
   const hit=await alive(f,best(all).filter(ok).slice(0,80));
   // miejsca nieobejrzane tym razem z bliska: zostają poprzednie wyniki, najwyżej przez trzy przebiegi
   const old=big?view.seen.filter(b=>b[5]<3&&done.every(o=>outside(o)(scale(f,[b])[0]))).map(b=>[...b.slice(0,5),b[5]+1]):[];
@@ -2339,6 +2349,135 @@ onmessage=async({data:m})=>{
   clearTimeout(t);used=0;
 };
 
+</script>
+<script id="tk" type="text/plain">// Śledzenie: prowadzi kwadraty za ludźmi klatka po klatce między wynikami modelu. Pracuje na małym, szarym obrazie.
+const TRACK=(()=>{
+  const lim=(v,b)=>v<0?0:v>b?b:v,NX=[5,11],NY=[8,20];
+  // Próbki postaci co kilka pikseli; środek liczy się bardziej niż brzegi, bo tam jest tło
+  function grab(f,W,H,x,y,t,o){
+    const {nx,ny,sx,sy}=t;for(let c=0;c<nx;c++)t.c[c]=lim(Math.round(x+(c+.5)*sx),W-1);
+    for(let r=0,i=0;r<ny;r++){const v=lim(Math.round(y+(r+.5)*sy),H-1)*W;for(let c=0;c<nx;c++)o[i++]=f[v+t.c[c]]}
+    return o;
+  }
+  function start(f,W,H,b){
+    const w=(b[2]-b[0])*W,h=(b[3]-b[1])*H,nx=Math.max(NX[0],Math.min(NX[1],Math.round(w))),ny=Math.max(NY[0],Math.min(NY[1],Math.round(h))),n=nx*ny;
+    const t={x:b[0]*W,y:b[1]*H,w,h,vx:0,vy:0,nx,ny,sx:w/nx,sy:h/ny,miss:0,q:0,c:new Int32Array(nx),k:new Float32Array(n),a:new Float32Array(n)};
+    let S=0,i=0;for(let r=0;r<ny;r++)for(let c=0;c<nx;c++){const a=((c+.5)/nx-.5)/.32,e=((r+.5)/ny-.5)/.46;S+=t.k[i++]=Math.exp(-(a*a+e*e)*1.1)}
+    for(i=0;i<n;i++)t.k[i]/=S;
+    t.T=grab(f,W,H,t.x,t.y,t,new Float32Array(n));return t;
+  }
+  // Niepodobieństwo wzorca do miejsca (x,y), odporne na zmianę jasności
+  function cost(f,W,H,t,x,y){
+    const {nx,ny,sx,sy,k,T,a,c:C}=t,n=a.length;let m=0,e=0;
+    for(let c=0;c<nx;c++)C[c]=lim(Math.round(x+(c+.5)*sx),W-1);
+    for(let r=0,i=0;r<ny;r++){const v=lim(Math.round(y+(r+.5)*sy),H-1)*W;for(let c=0;c<nx;c++,i++){const d=f[v+C[c]]-T[i];a[i]=d;m+=k[i]*d}}
+    for(let i=0;i<n;i++){const d=a[i]-m;e+=k[i]*(d<0?-d:d)}
+    return e+.15*(m<0?-m:m);
+  }
+  // Ile z postaci odstaje od pustego tła (0..1). Kwadrat, który stracił człowieka i stoi na chodniku, ma prawie zero.
+  function filled(f,bg,W,H,t){
+    let s=0;const o=grab(f,W,H,t.x,t.y,t,t.a).slice(),b=grab(bg,W,H,t.x,t.y,t,t.a);for(let i=0;i<o.length;i++)s+=t.k[i]*Math.min(1,Math.abs(o[i]-b[i])/22);return s;
+  }
+  function check(f,bg,W,H,t,dt){
+    const v=filled(f,bg,W,H,t);t.f??=v;t.f=Math.max(t.f*(1-dt*.05),v);
+    t.none=t.f>.3&&v<t.f*.55?(t.none||0)+dt:0;return t;
+  }
+  // Tło: powoli zbliża się do obrazu, więc przechodnie się w nim nie odkładają
+  function ground(bg,f,n){for(let i=0;i<f.length;i++){const d=f[i]-bg[i];if(d>n)bg[i]+=n;else if(d<-n)bg[i]-=n;else bg[i]=f[i]}}
+  function step(f,W,H,t,dt){
+    const px=t.x+t.vx*dt,py=t.y+t.vy*dt,R=Math.max(2,t.h*(.05+1.1*dt)*(1+Math.min(1,t.miss))),s=Math.max(1,R/3),T=t.T,n=T.length;let bx=px,by=py,best=1/0;
+    const at=(x,y)=>{const d=((x-px)**2+(y-py)**2)/(R*R),c=cost(f,W,H,t,x,y)*(1+.25*d)+.6*d;if(c<best){best=c;bx=x;by=y}};
+    for(let j=-3;j<=3;j++)for(let i=-3;i<=3;i++)at(px+i*s,py+j*s);
+    at(t.x,t.y);
+    for(let z=s/2;z>=.5;z/=2){const cx=bx,cy=by;for(let j=-1;j<2;j++)for(let i=-1;i<2;i++)if(i||j)at(cx+i*z,cy+j*z)}
+    let m=0,c=0;for(let i=0;i<n;i++)m+=t.k[i]*T[i];for(let i=0;i<n;i++)c+=t.k[i]*Math.abs(T[i]-m);
+    t.q=cost(f,W,H,t,bx,by)/(c+3);
+    if(t.q<1.2){
+      const g=Math.min(1,dt*3.5);t.vx+=((bx-t.x)/dt-t.vx)*g;t.vy+=((by-t.y)/dt-t.vy)*g;t.x=bx;t.y=by;t.miss=0;
+      const o=grab(f,W,H,bx,by,t,t.a),u=Math.min(.3,dt*.6);for(let i=0;i<n;i++)T[i]+=(o[i]-T[i])*u;
+    }else{t.x+=t.vx*dt;t.y+=t.vy*dt;t.vx*=.97;t.vy*=.97;t.miss+=dt} // zasłonięty: idzie dalej tak, jak szedł
+    return t;
+  }
+  return {start,step,check,ground};
+})();
+if(typeof module!=='undefined')module.exports=TRACK;
+if(typeof module==='undefined'){
+  // Ostatnie klatki z ich czasem. Wynik modelu dotyczy klatki sprzed kilku sekund: szukam jej tutaj i prowadzę kwadrat od niej do teraz.
+  const SIDE=960,GAP=230,KEEP=14e3;let W=0,H=0,hist=[],spare=[],live=[],ids=0,cv=null,cx=null,raw=new Uint8Array(0),got=new Set(),key=0,queue=[],on=false,bg=null,bt=0,age=0,moves=[];
+  const box=t=>[t.x/W,t.y/H,(t.x+t.w)/W,(t.y+t.h)/H],iou=(a,b)=>{const i=Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));return i/((a[2]-a[0])*(a[3]-a[1])+(b[2]-b[0])*(b[3]-b[1])-i)};
+  const like=(a,b)=>{const o=iou(a,b),h=Math.max(a[3]-a[1],b[3]-b[1]),w=Math.max(a[2]-a[0],b[2]-b[0]),d=Math.hypot((a[0]+a[2]-b[0]-b[2])/2/w,(a[1]+a[3]-b[1]-b[3])/2/h);return o>.3?1+o:d<.45?1-d:0};
+  const post=t=>postMessage({t,moves,on:live.map(q=>[q.id,...box(q),q.vx/W,q.vy/H])});
+  function clear(){spare.push(...hist.map(h=>h.f));spare.length=Math.min(spare.length,8);hist=[];live=[];queue=[];got.clear();bg=null;moves=[]}
+  // Gdzie coś się rusza, a nie ma jeszcze kwadratu: tam model zajrzy najpierw
+  function motion(f){
+    const C=20,nx=Math.ceil(W/C),ny=Math.ceil(H/C),o=[];
+    for(let r=0;r<ny;r++)for(let c=0;c<nx;c++){
+      let s=0,n=0;for(let y=r*C+1;y<Math.min(H,r*C+C);y+=3)for(let x=c*C+1;x<Math.min(W,c*C+C);x+=3){const d=f[y*W+x]-bg[y*W+x];n++;if(d>28||d<-28)s++}
+      if(s/n<.18)continue;const x=(c+.5)*C,y=(r+.5)*C;
+      if(!live.some(q=>x>q.x-C*.7&&x<q.x+q.w+C*.7&&y>q.y-C*.7&&y<q.y+q.h+C*.7))o.push([s/n,x,y]);
+    }
+    // pół kadru w ruchu to obrót kamery albo zmiana światła, a nie ludzie
+    if(o.length>nx*ny*.25)return [];
+    const k=[];for(const [,x,y] of o.sort((a,b)=>b[0]-a[0]))if(k.length<6&&k.every(q=>Math.hypot(q[0]-x,q[1]-y)>W*.12))k.push([x,y]);
+    return k.map(([x,y])=>[(x-C)/W,(y-C)/H,(x+C)/W,(y+C)/H]);
+  }
+  // Klatka jako mały szary obraz
+  async function gray(img){
+    const iw=img.displayWidth||img.width,ih=img.displayHeight||img.height,w=Math.min(SIDE,iw),h=Math.round(ih*w/iw);
+    if(w!==W||h!==H){clear();spare=[];W=w;H=h}
+    const o=spare.pop()||new Uint8Array(W*H);
+    if(img.format==='I420'||img.format==='NV12'){
+      const n=img.allocationSize();if(raw.length<n)raw=new Uint8Array(n);
+      const [Y]=await img.copyTo(raw),R=img.visibleRect,fx=R.width/W,fy=R.height/H,m=fx>=1.5?Math.round(fx/2):0,g=fy>=1.5?Math.round(fy/2)*Y.stride:0;img.close();
+      const X=new Int32Array(W);for(let x=0;x<W;x++)X[x]=Math.min(R.width-1-m,x*fx|0);
+      for(let y=0,i=0;y<H;y++){const v=Y.offset+Math.min(R.height-1-(g?g/Y.stride:0),y*fy|0)*Y.stride;for(let x=0;x<W;x++){const p=v+X[x];o[i++]=m||g?raw[p]+raw[p+m]+raw[p+g]+raw[p+g+m]>>2:raw[p]}}
+    }else{
+      if(!cv||cv.width!==W||cv.height!==H){cv=new OffscreenCanvas(W,H);cx=cv.getContext('2d',{willReadFrequently:true})}
+      cx.drawImage(img,0,0,W,H);img.close();const d=cx.getImageData(0,0,W,H).data;for(let i=0,p=0;i<o.length;i++,p+=4)o[i]=d[p]*77+d[p+1]*150+d[p+2]*29>>8;
+    }
+    return o;
+  }
+  const gone=t=>t.miss>1.2||t.none>.5||t.x+t.w*.6<0||t.y+t.h*.6<0||t.x+t.w*.4>W||t.y+t.h*.4>H;
+  function next(f,t){
+    const L=hist[hist.length-1];if(L&&t-L.t>1500)clear();
+    if(hist.length){const dt=(t-hist[hist.length-1].t)/1000;for(const q of live){TRACK.step(f,W,H,q,dt);if(bg)TRACK.check(f,bg,W,H,q,dt)}live=live.filter(q=>!gone(q)&&!live.some(z=>z!==q&&z.id<q.id&&iou(box(z),box(q))>.75))}
+    if(!bg){bg=f.slice();bt=age=t}else if(t-bt>450){TRACK.ground(bg,f,t-age<6e3?6:1);bt=t;moves=motion(f)}
+    // zostają klatki co ok. ćwierć sekundy i zawsze ostatnia
+    const n=hist.length;if(n>1&&!hist[n-1].pin&&hist[n-1].t-hist[n-2].t<GAP)spare.push(hist.pop().f);
+    while(hist.length&&t-hist[0].t>KEEP)spare.push(hist.shift().f);if(spare.length>8)spare.length=8;
+    hist.push({t,f,s:live.map(q=>[q.id,box(q),q.vx,q.vy])});
+  }
+  // Nowe wykrycie: od klatki, na której je widać, do teraz
+  function join(b,t){
+    const k=hist.findIndex(h=>h.t>=t-1);if(k<0||hist[k].t>t+400)return;
+    const h=hist[k],q=TRACK.start(h.f,W,H,b);let m=null,best=0;
+    for(const s of h.s){const v=got.has(s[0])?0:like(s[1],b);if(v>best){best=v;m=s}}
+    if(m){q.vx=m[2];q.vy=m[3]}
+    for(let i=k+1;i<hist.length;i++){TRACK.step(hist[i].f,W,H,q,(hist[i].t-hist[i-1].t)/1000);if(q.miss>1.2)break}
+    const old=m&&live.find(z=>z.id===m[0]);if(m)got.add(m[0]);
+    if(gone(q)){if(old){old.bad=0;old.n++}return}
+    // ten sam człowiek mógł się już pojawić z wycinka obok
+    const twin=!old&&live.find(z=>iou(box(z),box(q))>.5);if(twin){got.add(twin.id);twin.bad=0;return}
+    q.id=old?old.id:++ids;q.n=(old?.n||0)+1;q.bad=0;got.add(q.id);live=live.filter(z=>z!==old);live.push(q);
+  }
+  // Koniec przeglądu: kogo model nie potwierdził, choć patrzył w to miejsce, ten znika
+  function close(t,looked){
+    const h=hist.find(h=>h.t>=t-1);if(h)for(const s of h.s){if(got.has(s[0]))continue;const q=live.find(z=>z.id===s[0]),b=s[1];
+      if(q&&looked.some(([x,y,X,Y,min])=>b[0]>=x-.002&&b[1]>=y-.002&&b[2]<=X+.002&&b[3]<=Y+.002&&b[3]-b[1]>min)&&(++q.bad>1||q.n<2))live=live.filter(z=>z!==q)}
+    got.clear();
+  }
+  const turn=()=>new Promise(r=>setTimeout(r));
+  async function work(){
+    if(on)return;on=true;
+    while(queue.length){const j=queue.shift();if(j.b)join(j.b,j.t);else close(j.t,j.looked);if(hist.length)post(hist[hist.length-1].t);await turn()}
+    on=false;
+  }
+  onmessage=async({data:m})=>{
+    if(m.key!==key){key=m.key;clear()}
+    if(m.img){let f;try{f=await gray(m.img)}catch{m.img.close?.();return postMessage({idle:1})}if(m.key===key){next(f,m.t);if(m.pin)hist[hist.length-1].pin=1;post(m.t)}postMessage({idle:1});return}
+    for(const b of m.boxes||[])queue.push({b,t:m.t});if(m.looked)queue.push({t:m.t,looked:m.looked});work();
+  };
+}
 </script>
 <script>
 {
@@ -2532,13 +2671,13 @@ function look(job,done,img){
   jobs.set(id,r=>{
     if(!r.frame)return done(r);
     const w=team.filter(w=>w.up).sort((a,b)=>a.n-b.n)[0];if(!w)return done({err:'brak modelu',used:r.used});
-    w.n++;jobs.set(id,q=>{w.n--;done({...q,used:r.used})});w.postMessage({id,frame:r.frame,first:!!img,skip:job.skip,dull:job.dull,key:job.key},[r.frame.d.buffer]);
+    w.n++;jobs.set(id,q=>{if(!q.part)w.n--;done({...q,used:r.used})});w.postMessage({id,frame:r.frame,first:!!img,skip:job.skip,dull:job.dull,key:job.key,live:job.live,near:job.near},[r.frame.d.buffer]);
   });
   eyes.postMessage(img?{id,img}:{id,...job},img?[img]:[]);
 }
 function worker(){
   const w=new Worker(code);
-  w.onmessage=({data:r})=>{if(r.tick)return next();if('up' in r)return w.born(r);const f=jobs.get(r.id);jobs.delete(r.id);f?.(r)};
+  w.onmessage=({data:r})=>{if(r.tick)return next();if('up' in r)return w.born(r);const f=jobs.get(r.id);if(!r.part)jobs.delete(r.id);f?.(r)};
   return w;
 }
 const code=URL.createObjectURL(new Blob([$('wk').textContent],{type:'text/javascript'}));
@@ -2593,20 +2732,53 @@ async function begin(){
 function frames(m,el){
   if(!canSee(m))return;
   const c=document.createElement('canvas');c.className='ok';$('view').append(c);
-  const loop=async()=>{
-    if(cur!==m||!c.isConnected)return;
-    const again=()=>setTimeout(loop,m.cam[3]==='v'?250:6e4),w=ready&&team.length;
-    if(srv&&$('ppl').checked)staff();
-    if(!$('ppl').checked||!w||!run||document.hidden){c.width=c.width;return setTimeout(loop,500)}
-    let img;try{img=el.videoWidth?new VideoFrame(el):await createImageBitmap(el)}catch{return again()}
-    look({skip:m.still.filter(fixed).map(s=>s.b),key:m.cam[4]},r=>{
-      if(cur!==m)return;c.width=c.clientWidth*devicePixelRatio;c.height=c.clientHeight*devicePixelRatio;
-      const g=c.getContext('2d'),d=devicePixelRatio;
-      for(const b of(r.boxes||[]).filter(b=>moving(m,b))){const q=[b[0]*c.width,b[1]*c.height,(b[2]-b[0])*c.width,(b[3]-b[1])*c.height];
-        g.strokeStyle='#00e000';g.lineWidth=1.5*d;g.strokeRect(...q)}
-      again()},img);
-  };loop();
+  const g=c.getContext('2d'),here=()=>cur===m&&c.isConnected,able=()=>$('ppl').checked&&run&&!document.hidden,skip=()=>m.still.filter(fixed).map(s=>s.b);
+  const fit=()=>{const d=devicePixelRatio,w=Math.round(c.clientWidth*d),h=Math.round(c.clientHeight*d);if(c.width!==w||c.height!==h){c.width=w;c.height=h}else g.clearRect(0,0,w,h)};
+  const draw=b=>{g.strokeStyle='#00e000';g.lineWidth=1.5*devicePixelRatio;g.strokeRect(b[0]*c.width,b[1]*c.height,(b[2]-b[0])*c.width,(b[3]-b[1])*c.height)};
+  if(m.cam[3]!=='v'){ // zdjęcie: wystarczy zaznaczyć raz
+    const loop=async()=>{
+      if(!here())return;if(srv&&$('ppl').checked)staff();
+      if(!able()||!ready||!team.length){fit();return setTimeout(loop,500)}
+      const again=()=>setTimeout(loop,6e4);let img;try{img=await createImageBitmap(el)}catch{return again()}
+      look({skip:skip(),key:m.cam[4]},r=>{if(!here())return;fit();(r.boxes||[]).filter(b=>moving(m,b)).forEach(draw);again()},img);
+    };return loop();
+  }
+  // Wideo: model szuka ludzi na pojedynczych klatkach, a `guide` prowadzi za nimi kwadraty na wszystkich pozostałych.
+  const key=++jid,on=new Map();let free=true,at=0,sent=0,search=false,last=0;
+  guide??=new Worker(URL.createObjectURL(new Blob([$('tk').textContent],{type:'text/javascript'})));
+  guide.onmessage=({data:r})=>{
+    if(r.idle){free=true;return}if(!here())return;at=r.t;moves=r.moves;const seen=new Set();
+    for(const [id,x,y,X,Y,vx,vy] of r.on){seen.add(id);const o=on.get(id);if(o){o.to=[x,y,X,Y];o.v=[vx,vy]}else on.set(id,{to:[x,y,X,Y],v:[vx,vy],b:null})}
+    for(const id of on.keys())if(!seen.has(id))on.delete(id);
+  };
+  let moves=[];const near=()=>({on:[...on.values()].map(o=>[...o.to,.5]),moves:moves.map(b=>[...b,.5])});
+  const shot=now=>{
+    if(!able()||el.readyState<2||el.paused)return;
+    if(srv)staff();const seek=!search&&ready&&team.length&&now-last>250;
+    if(!free||!seek&&now-sent<(phone?95:60))return;
+    let f;try{f=new VideoFrame(el)}catch{return}
+    if(seek){
+      let q;try{q=f.clone()}catch{f.close();return}search=true;const t=now;
+      look({skip:skip(),key:m.cam[4],live:true,near:near()},r=>{
+        if(!r.part){search=false;last=performance.now()}if(!here())return;
+        guide.postMessage({key,t,boxes:(r.boxes||[]).filter(b=>moving(m,b)),looked:r.part?null:r.looked||[]});
+      },q);
+    }
+    free=false;sent=now;guide.postMessage({key,img:f,t:now,pin:seek},[f]);
+  };
+  const feed=()=>{if(!here())return;shot(performance.now());el.requestVideoFrameCallback?el.requestVideoFrameCallback(feed):setTimeout(feed,60)};feed();
+  let was=performance.now();
+  const paint=now=>{
+    if(!here())return;fit();const dt=Math.min(100,now-was);was=now;
+    if(able())for(const o of on.values()){
+      // między pomiarami kwadrat płynie z prędkością człowieka, a poprawki dochodzą łagodnie
+      const a=Math.min(.2,Math.max(0,(now-at)/1000)),z=o.to.map((v,i)=>v+o.v[i&1]*a),k=1-Math.exp(-dt/45);
+      o.b=o.b?o.b.map((v,i)=>v+(z[i]-v)*k):z;draw(o.b);
+    }
+    requestAnimationFrame(paint);
+  };requestAnimationFrame(paint);
 }
+let guide=null;
 $('pgo').onclick=()=>go(!run);
 picked=()=>{fresh();next()};
 
