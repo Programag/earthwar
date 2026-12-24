@@ -16,5 +16,7 @@
   - włosy zakręcone w spirale, a część z nich to macki z przyssawkami;
   - macki zamiast stóp spod sukni.
 - **Atrybuty:** korona z pąkli i perłą, laska z latarnią jak u żabnicy.
+- **Twarz w stylu anime:** migdałowe oczy z rzęsami i źrenicą w kształcie szparki, cienkie brwi, ciemne śliwkowe usta z jednym kłem, rumieńce, płetwy zamiast uszu, łuski na skroniach.
+- **Poza:** kontrapost, z biodrem wysuniętym w bok i dłonią na biodrze.
 
 **Styl:** tusz, szare markery i żółte akcenty na papierze. Postać jest oryginalna, w klimacie przesłanego przykładu, ale nie kopiuje żadnej istniejącej postaci.
